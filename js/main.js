@@ -1,0 +1,313 @@
+import { CARTAS, ATRIBUTOS, ELEMENTOS, TIPOS, BONUS } from './cards.js';
+import { novaPartida, jogar, escolhaBot, encerrarPorTempo } from './engine.js';
+import { ic } from './icons.js';
+import { som, vibrar, acordar, mudar, pref } from './sound.js';
+import { chamar, sessao, acompanhar } from './online.js';
+
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const dorme = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const guarda = {
+  ler(k, p) { try { return JSON.parse(localStorage.getItem('ec_' + k)) ?? p; } catch { return p; } },
+  por(k, v) { try { localStorage.setItem('ec_' + k, JSON.stringify(v)); } catch { /* sem armazenamento */ } },
+  tirar(k) { try { localStorage.removeItem('ec_' + k); } catch { /* ok */ } },
+};
+const NIVEL = { facil: 'Aprendiz', medio: 'Astrólogo', dificil: 'Oráculo' };
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+// ---------- cartas ----------
+const cod = {}; { const c = {}; CARTAS.forEach(q => { c[q.tipo] = (c[q.tipo] || 0) + 1; cod[q.n] = q.tipo === 'trunfo' ? '★' : q.tipo[0].toUpperCase() + c[q.tipo]; }); }
+function carta(n, { mini = false, vez = false, marca = -1 } = {}) {
+  const c = CARTAS[n], el = ELEMENTOS[c.elemento];
+  const linhas = mini ? '' : `<div class="lore">${c.lore}</div><div class="atr">${ATRIBUTOS.map((a, k) => {
+    const t = vez ? 'button' : 'div';
+    return `<${t} ${vez ? `data-k="${k}" aria-label="Desafiar em ${a.nome}, valor ${c.v[k]}"` : ''} class="${marca === k ? 'escolhido' : ''}" style="--v:${c.v[k]}">${ic(a.id)}<span>${a.nome}${a.menor ? '<small>menor vence</small>' : ''}</span><span class="val">${c.v[k]}</span></${t}>`;
+  }).join('')}</div>`;
+  return `<article class="carta t-${c.tipo} e-${c.elemento} ${mini ? 'mini' : ''}"><div class="in"><header><h4>${c.nome}<small>${c.titulo}</small></h4><div class="selo" title="${el.nome}">${ic(c.elemento)}<span>${cod[n]}</span></div></header><div class="arte"><img src="img/cartas/${c.id}.webp" alt="${c.nome}" draggable="false" decoding="async"></div>${linhas}</div></article>`;
+}
+const preparar = n => n == null ? null : Object.assign(new Image(), { src: `img/cartas/${CARTAS[n].id}.webp` }).decode?.().catch(() => {});
+
+// ---------- telas, painel e recado ----------
+let telaAtual = 'inicio';
+function ir(id, volta = false) {
+  if (id === telaAtual && !volta) return;
+  if (!volta && telaAtual === 'inicio' && id !== 'inicio') history.pushState({ id }, '');
+  telaAtual = id; $$('.tela').forEach(t => t.classList.toggle('ativa', t.id === id));
+  if (id === 'inicio') atualizarInicio();
+}
+addEventListener('popstate', () => {
+  if (!$('#folha').hidden) fechar();
+  if (telaAtual === 'jogo' || telaAtual === 'sala') suspender();
+  ir('inicio', true);
+});
+const paraInicio = () => { if (history.state?.id) history.back(); else ir('inicio', true); };
+
+let aoFechar = null;
+function painel(html, { nua = false, preso = false } = {}) {
+  const p = $('#folha .painel'); p.className = 'painel' + (nua ? ' nua' : ''); p.innerHTML = html; $('#folha').hidden = false; p.scrollTop = 0;
+  $('#folha .fundo').onclick = preso ? null : fechar;
+  p.querySelectorAll('[data-fecha]').forEach(b => { b.onclick = fechar; });
+  return p;
+}
+function fechar() { $('#folha').hidden = true; const f = aoFechar; aoFechar = null; f?.(); }
+let tRecado;
+function recado(t, ms = 2800) { const r = $('#recado'); r.textContent = t; r.classList.add('on'); clearTimeout(tRecado); tRecado = setTimeout(() => r.classList.remove('on'), ms); }
+
+// ---------- partida (igual para bot e online) ----------
+let P = null;          // { tipo, jogar(k), sair(), novamente() }
+let V = null;          // visão que está na tela
+let mostrada = 0;      // última rodada animada
+let ocupada = false, espera = null, chave = 0;
+
+function abrirMesa(partida) {
+  P = partida; V = null; mostrada = 0; ocupada = false; espera = null; chave++;
+  $('#duelo').hidden = true; $('#duelo').innerHTML = ''; $('#minhaCarta').innerHTML = '';
+  ir('jogo'); telaAcesa();
+}
+async function receber(v) {
+  if (ocupada) { espera = v; return; }
+  ocupada = true; const minha = chave;
+  try {
+    if (!V) mostrada = v.ultima ? v.ultima.rodada : 0; // entrou no meio: não repete a rodada passada
+    if (v.rodada <= 1 && !v.ultima) mostrada = 0;      // revanche
+    if (v.ultima && v.ultima.rodada !== mostrada) { mostrada = v.ultima.rodada; await animar(v.ultima, v); if (minha !== chave) return; }
+    const antes = V; V = v; desenhar(v, antes);
+    if (v.fim) mostrarFim(v, !antes?.fim);
+  } finally { if (minha === chave) { ocupada = false; if (espera) { const e = espera; espera = null; receber(e); } } }
+}
+function contar(sel, n, antes) { const e = $(sel); e.querySelector('b').textContent = n; if (antes !== undefined && n > antes) { e.classList.remove('sobe'); void e.offsetWidth; e.classList.add('sobe'); } }
+function desenhar(v, antes) {
+  $('#nomeRival').textContent = v.rival;
+  contar('#contaRival', v.nRival, antes?.nRival); contar('#contaMinha', v.n, antes?.n);
+  $('#contaRival').setAttribute('aria-label', `${v.rival}: ${v.nRival} cartas`); $('#contaMinha').setAttribute('aria-label', `Você: ${v.n} cartas`);
+  $('#barraMinha').style.width = v.n / 60 * 100 + '%';
+  $('#contaMonte').hidden = !v.monte; contar('#contaMonte', v.monte);
+  const vez = v.minhaVez && !v.fim;
+  if (v.carta != null && (antes?.carta !== v.carta || antes?.minhaVez !== v.minhaVez || antes?.rodada !== v.rodada)) {
+    $('#minhaCarta').innerHTML = carta(v.carta, { vez }); $('#minhaCarta').className = vez ? 'minhavez' : 'espera';
+    if (vez) { $$('#minhaCarta [data-k]').forEach(b => { b.onclick = () => escolher(+b.dataset.k); }); }
+    som('carta');
+  }
+  $('#aviso').textContent = v.fim ? '' : vez ? 'Sua vez. Toque em uma força.' : `${v.rival} está escolhendo…`;
+  estadoRival(v); relogio(v);
+  if (vez) P.minhaVez?.(); else if (!v.fim) P.vezRival?.();
+}
+function estadoRival(v) { $('#estadoRival').textContent = P?.tipo === 'online' ? (v.rivalOnline ? `Rodada ${v.rodada}` : 'Sem conexão. Se demorar, o jogo escolhe por ele.') : `Rodada ${v.rodada}`; }
+function escolher(k) {
+  if (!V?.minhaVez || ocupada || V.fim) return;
+  acordar(); som('desafio'); vibrar(12);
+  $$('#minhaCarta [data-k]').forEach(b => { b.disabled = true; b.classList.toggle('escolhido', +b.dataset.k === k); });
+  $('#minhaCarta').className = ''; $('#aviso').textContent = `Você desafiou em ${ATRIBUTOS[k].nome}`;
+  P.jogar(k);
+}
+
+async function animar(u, v) {
+  const minha = chave, d = $('#duelo'), a = ATRIBUTOS[u.k], ok = () => minha === chave;
+  let pular = null; const pausa = ms => new Promise(r => { pular = r; setTimeout(r, ms); });
+  await Promise.race([Promise.all([preparar(u.minha), preparar(u.dela)]), dorme(700)]); if (!ok()) return;
+  const quem = u.euDesafiei ? 'Você desafiou em' : `${esc(v.rival)} ${u.auto ? 'demorou. O jogo escolheu' : 'desafiou em'}`;
+  const elx = CARTAS[u.minha].elemento, ely = CARTAS[u.dela].elemento;
+  const bon = (b, e1, e2) => b ? `${a.menor ? '−' : '+'}${BONUS}: ${ELEMENTOS[e1].nome} vence ${ELEMENTOS[e2].nome}` : '';
+  const lado = (id, n, nome, aberta) => `<div class="lado" id="${id}"><span>${nome}</span><div class="vira ${aberta ? 'aberta' : ''}"><div class="dentro"><i class="verso"></i>${carta(n, { mini: true })}</div></div><div class="num">${aberta ? CARTAS[n].v[u.k] : '?'}</div><div class="bonus"></div></div>`;
+  d.innerHTML = `<div class="titulo">${quem}<strong>${ic(a.id)}${a.nome}</strong>${a.menor ? 'O menor valor vence' : 'O maior valor vence'}</div><div class="lados">${lado('ladoEu', u.minha, 'Você', true)}${lado('ladoRival', u.dela, esc(v.rival), false)}</div><div class="res" aria-live="polite"></div>`;
+  d.hidden = false; d.onclick = () => pular?.();
+  if (!u.euDesafiei) som('desafio');
+  await pausa(750); if (!ok()) return;
+  $('#ladoRival .vira').classList.add('aberta'); som('vira');
+  await dorme(520); if (!ok()) return;
+  $('#ladoRival .num').textContent = CARTAS[u.dela].v[u.k];
+  if (!u.trunfo && (u.bm || u.br)) {
+    await pausa(450); if (!ok()) return;
+    if (u.bm) { $('#ladoEu .num').textContent = u.vm; $('#ladoEu .bonus').textContent = bon(u.bm, elx, ely); }
+    if (u.br) { $('#ladoRival .num').textContent = u.vr; $('#ladoRival .bonus').textContent = bon(u.br, ely, elx); }
+    som('toque');
+  }
+  await pausa(450); if (!ok()) return;
+  const res = d.querySelector('.res'), g = u.res;
+  if (g > 0) { $('#ladoEu').classList.add('ganhou'); $('#ladoRival').classList.add('perdeu'); }
+  if (g < 0) { $('#ladoRival').classList.add('ganhou'); $('#ladoEu').classList.add('perdeu'); }
+  const por = u.trunfo === 'vence' ? 'Ofiúco vence qualquer força.' : u.trunfo === 'cai' ? 'Os signos derrubam Ofiúco.' : '';
+  const levou = plural(u.ganho, 'carta', 'cartas');
+  res.innerHTML = g > 0 ? `<b>Você venceu</b>${por} Você levou ${levou}.` : g < 0 ? `<b>${esc(v.rival)} venceu</b>${por} Levou ${levou}.` : `<b>Empate</b>As cartas ficam no monte: ${u.monteAntes + 2} em jogo.`;
+  if (u.trunfo) som('trunfo'); som(g > 0 ? 'ganha' : g < 0 ? 'perde' : 'empata'); vibrar(g > 0 ? [20, 40, 40] : 25);
+  await pausa(u.trunfo ? 3000 : 2300); if (!ok()) return;
+  const v0 = g > 0 ? 'voa-baixo' : g < 0 ? 'voa-cima' : 'voa-monte'; $$('#duelo .lado').forEach(l => l.classList.add(v0)); som('carta');
+  await dorme(400); if (!ok()) return;
+  d.hidden = true; d.innerHTML = '';
+}
+
+// relógio do modo rápido
+let tRel = null;
+function relogio(v) {
+  clearInterval(tRel); const r = $('#relogio');
+  if (v.restaPartida == null) { r.hidden = true; return; }
+  const alvo = performance.now() + v.restaPartida * 1000; r.hidden = false;
+  const pinta = () => { const s = v.fim ? 0 : Math.max(0, Math.ceil((P?.resta?.() ?? (alvo - performance.now())) / 1000)); r.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; r.classList.toggle('fim', s <= 60); };
+  pinta(); if (!v.fim) tRel = setInterval(pinta, 500);
+}
+
+function mostrarFim(v, primeira) {
+  clearInterval(tRel); const { res, motivo } = v.fim, online = P.tipo === 'online';
+  if (primeira) { som(res >= 0 ? 'vitoria' : 'derrota'); P.terminou?.(res); }
+  const txt = motivo === 'saiu' ? `${esc(v.rival)} saiu da partida.` : motivo === 'tempo' ? `O tempo acabou: ${v.n} cartas suas contra ${v.nRival} de ${esc(v.rival)}.` : res > 0 ? 'Você ficou com as 60 cartas.' : res < 0 ? `${esc(v.rival)} ficou com as 60 cartas.` : 'Ninguém ficou com cartas.';
+  const placar = online ? `<p class="placar">Você ${v.vitorias[0]} x ${v.vitorias[1]} ${esc(v.rival)}</p>` : '';
+  const rev = motivo === 'saiu' && online ? '' : `<button class="bt principal" id="fimDeNovo">${online ? (v.revanche[1] && !v.revanche[0] ? `Aceitar revanche` : 'Pedir revanche') : 'Jogar de novo'}</button>`;
+  const p = painel(`<h2 class="final">${res > 0 ? 'Vitória' : res < 0 ? 'Derrota' : 'Empate'}</h2><p>${txt}</p>${placar}${online && v.revanche[1] && !v.revanche[0] ? `<p>${esc(v.rival)} quer revanche.</p>` : ''}${rev}<button class="bt" id="fimSair">Voltar ao início</button>`, { preso: true });
+  const b = p.querySelector('#fimDeNovo');
+  if (b) { if (v.revanche?.[0]) { b.disabled = true; b.textContent = `Esperando ${v.rival}…`; } b.onclick = () => { b.disabled = true; acordar(); P.novamente(); }; }
+  p.querySelector('#fimSair').onclick = () => { fechar(); const q = P; P = null; chave++; q?.sair(); paraInicio(); };
+}
+function suspender() { chave++; clearInterval(tRel); P?.pausar?.(); P = null; V = null; $('#duelo').hidden = true; trava?.release?.().catch(() => {}); trava = null; }
+
+let trava = null;
+async function telaAcesa() { try { trava = await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && telaAtual === 'jogo') telaAcesa(); });
+
+$('#btMenuJogo').onclick = () => {
+  const p = painel(`<h2>Partida</h2>${ajustes()}<button class="bt" id="mRegras">Ver regras</button><button class="bt" id="mSair">${P?.tipo === 'online' ? 'Desistir e sair' : 'Guardar e sair'}</button><button class="bt principal" data-fecha>Voltar ao jogo</button>`);
+  ligarAjustes(p);
+  p.querySelector('#mRegras').onclick = () => { painel(`<h2>Regras</h2>${REGRAS_CURTAS}<button class="bt principal" data-fecha>Voltar ao jogo</button>`); };
+  p.querySelector('#mSair').onclick = () => { fechar(); if (P?.tipo === 'online') { const q = P; suspender(); q.sair(); } paraInicio(); };
+};
+
+// ---------- contra o bot ----------
+function iniciarSolo(dado) {
+  const D = dado || { S: novaPartida(), nivel: guarda.ler('nivel', 'medio'), modo: guarda.ler('modo', 'rapida'), resta: 600000 };
+  let tBot = null, passou = performance.now(), vivo = true;
+  const salvar = () => { if (vivo && !D.S.fim) guarda.por('solo', D); };
+  // o tempo do modo rápido só corre com o jogo aberto
+  const bate = setInterval(() => { const t = performance.now(), d = t - passou; passou = t; if (D.modo !== 'rapida' || document.hidden || D.S.fim || d > 3000) return; D.resta -= d; if (D.resta <= 0 && !ocupada) { encerrarPorTempo(D.S); clearTimeout(tBot); receber(ver()); } }, 500);
+  const ver = () => {
+    const S = D.S, u = S.ultima;
+    return { eu: 'Você', rival: NIVEL[D.nivel], n: S.pilhas[0].length, nRival: S.pilhas[1].length, carta: S.pilhas[0][0], monte: S.monte.length, minhaVez: S.vez === 0, rodada: S.rodada,
+      ultima: u && normal(u, 0), fim: S.fim && { res: S.fim.vencedor === -1 ? 0 : S.fim.vencedor === 0 ? 1 : -1, motivo: S.fim.motivo }, vitorias: [0, 0], revanche: [false, false], restaPartida: D.modo === 'rapida' ? D.resta / 1000 : null };
+  };
+  const rodar = k => { jogar(D.S, k); if (!D.S.fim && D.modo === 'rapida' && D.resta <= 0) encerrarPorTempo(D.S); salvar(); receber(ver()); };
+  const parar = () => { vivo = false; clearInterval(bate); clearTimeout(tBot); };
+  abrirMesa({
+    tipo: 'solo', jogar: rodar, resta: () => D.resta,
+    vezRival() { clearTimeout(tBot); tBot = setTimeout(() => { if (vivo && !D.S.fim && D.S.vez === 1) rodar(escolhaBot(D.S.pilhas[1][0], D.nivel)); }, 900 + Math.random() * 700); },
+    terminou(r) { guarda.tirar('solo'); const p = guarda.ler('placar', {}); const q = p[D.nivel] ||= [0, 0]; if (r > 0) q[0]++; if (r < 0) q[1]++; guarda.por('placar', p); },
+    novamente() { parar(); fechar(); iniciarSolo({ S: novaPartida(), nivel: D.nivel, modo: D.modo, resta: 600000 }); },
+    pausar() { salvar(); parar(); }, sair: parar,
+  });
+  salvar(); receber(ver());
+}
+// resumo da rodada do ponto de vista de um jogador (s = 0 ou 1)
+function normal(u, s) {
+  const o = s === 0 ? ['vx', 'vy', 'bx', 'by'] : ['vy', 'vx', 'by', 'bx'];
+  return { rodada: u.rodada, k: u.k, euDesafiei: u.quem === s, auto: !!u.auto, minha: u.cartas[s], dela: u.cartas[1 - s], vm: u[o[0]], vr: u[o[1]], bm: u[o[2]], br: u[o[3]], res: u.vencedor === -1 ? 0 : u.vencedor === s ? 1 : -1, trunfo: u.trunfo, ganho: u.ganho, monteAntes: u.monteAntes };
+}
+
+// ---------- online ----------
+let con = null;
+function entrarNaSala(sala) {
+  con?.parar(); sessao.gravar(sala); let versao = -1, abriu = false, caiu = false;
+  const c = con = acompanhar(sala, r => {
+    if (c !== con && con) return;
+    if (r.status === 'espera') { if (versao !== r.versao) { versao = r.versao; $('#salaCodigo').textContent = r.code; ir('sala'); } return; }
+    if (!abriu) { abriu = true; if (r.status === 'jogo' && r.rodada === 1) { som('vitoria'); vibrar([30, 60, 30]); recado(`${r.rival} entrou. Boa partida!`); } abrirMesa(mesa); }
+    if (r.versao === versao) { if (V && !caiu && !ocupada) { V.rivalOnline = r.rivalOnline; estadoRival(V); } return; }
+    if (r.versao < versao) return;
+    versao = r.versao; if (r.status === 'jogo' && !$('#folha').hidden && V?.fim) fechar();
+    receber({ ...r, rival: r.rival, ultima: r.ultima && normal(r.ultima, r.lugar), fim: r.fim && { res: r.fim.vencedor === -1 ? 0 : r.fim.vencedor === r.lugar ? 1 : -1, motivo: r.fim.motivo } });
+  }, cai => { caiu = cai; if (telaAtual === 'jogo') $('#estadoRival').textContent = cai ? 'Sem internet. Tentando de novo…' : ''; else if (cai) recado('Sem internet. Tentando de novo…'); if (!cai && V) estadoRival(V); },
+  () => { sessao.apagar(); con = null; suspender(); recado('Essa sala não existe mais.'); paraInicio(); });
+  const mesa = {
+    tipo: 'online',
+    async jogar(k) { const ok = await c.jogar(V.rodada, k); if (!ok && V && P === mesa) { recado('A jogada não foi enviada. Tente de novo.'); const v = V; V = { ...v, carta: null }; desenhar(v, V); V = v; } },
+    async novamente() { try { await c.revanche(); } catch { recado('Sem internet. Tente de novo.'); const b = $('#fimDeNovo'); if (b) b.disabled = false; } },
+    pausar() { c.parar(); if (con === c) con = null; },
+    sair() { sessao.apagar(); c.sair(); if (con === c) con = null; },
+  };
+}
+const ERROS = { nome: 'Escreva seu nome primeiro.', nao_achou: 'Sala não encontrada. Confira o código.', cheia: 'Essa sala já tem dois jogadores.', lotado: 'Muitas salas abertas agora. Tente daqui a pouco.' };
+async function pedirSala(bt, fn, corpo) {
+  const nome = $('#onNome').value.trim(); if (!nome) { recado(ERROS.nome); $('#onNome').focus(); return; }
+  guarda.por('nome', nome); bt.disabled = true; document.activeElement?.blur();
+  try { const r = await chamar(fn, { ...corpo, p_nome: nome }); if (r.erro) recado(ERROS[r.erro] || 'Não deu certo. Tente de novo.'); else entrarNaSala({ code: r.visao.code, token: r.token }); }
+  catch (e) { recado(e.message === 'inativo' ? 'O modo online ainda não foi ativado no servidor.' : 'Sem conexão com o servidor. Confira a internet.', 4000); } finally { bt.disabled = false; }
+}
+$('#btCriar').onclick = e => pedirSala(e.currentTarget, 'ec_criar', { p_modo: guarda.ler('modoOn', 'rapida') });
+$('#btEntrar').onclick = e => { const c = $('#onCodigo').value.trim().toUpperCase(); if (c.length !== 5) { recado('O código tem 5 letras ou números.'); return; } pedirSala(e.currentTarget, 'ec_entrar', { p_code: c }); };
+$('#onCodigo').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); };
+$('#onCodigo').onkeydown = e => { if (e.key === 'Enter') $('#btEntrar').click(); };
+$('#onNome').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('#btSairSala').onclick = () => { const s = sessao.ler(); sessao.apagar(); const c = con; con = null; c?.parar(); if (s) chamar('ec_sair', { p_code: s.code, p_token: s.token }).catch(() => {}); paraInicio(); };
+$('#btConvidar').onclick = async () => {
+  const code = $('#salaCodigo').textContent, url = `${location.origin}${location.pathname}?sala=${code}`, text = `Entra na minha sala do Eclipse! Código: ${code}`;
+  try { if (navigator.share) await navigator.share({ title: 'Eclipse', text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); recado('Convite copiado. Cole na conversa.'); } }
+  catch (e) { if (e.name !== 'AbortError') recado(`Passe o código: ${code}`); }
+};
+
+// ---------- início, opções, álbum, regras ----------
+function atualizarInicio() {
+  $('#btContinuar').hidden = !guarda.ler('solo', null); $('#btVoltarSala').hidden = !sessao.ler();
+  const algum = !$('#btContinuar').hidden || !$('#btVoltarSala').hidden; $('#btSolo').classList.toggle('principal', !algum);
+  $('#btInstalar').hidden = instalado();
+}
+function opcoes(sel, chaveG, padrao) {
+  const marca = v => $$(`${sel} button`).forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); });
+  $$(`${sel} button`).forEach(b => { b.onclick = () => { guarda.por(chaveG, b.dataset.v); marca(b.dataset.v); }; }); marca(guarda.ler(chaveG, padrao));
+}
+opcoes('#opNivel', 'nivel', 'medio'); opcoes('#opModo', 'modo', 'rapida'); opcoes('#opModoOn', 'modoOn', 'rapida');
+$('#btSolo').onclick = () => { const p = guarda.ler('placar', {}); $('#placarSolo').textContent = Object.entries(p).map(([n, q]) => `${NIVEL[n]}: ${plural(q[0], 'vitória', 'vitórias')} e ${plural(q[1], 'derrota', 'derrotas')}`).join('. '); ir('solo'); };
+$('#btComecar').onclick = () => iniciarSolo();
+$('#btContinuar').onclick = () => { const d = guarda.ler('solo', null); if (d) iniciarSolo(d); };
+$('#btVoltarSala').onclick = () => { const s = sessao.ler(); if (s) entrarNaSala(s); };
+$('#btOnline').onclick = () => { $('#onNome').value = guarda.ler('nome', ''); ir('online'); };
+$$('[data-ir]').forEach(b => { b.onclick = paraInicio; });
+
+const FIL = [['todas', 'Todas'], ['signo', 'Signos'], ['lenda', 'Lendas'], ['demonio', 'Demônios'], ['agua', 'Água'], ['fogo', 'Fogo'], ['ar', 'Ar'], ['terra', 'Terra']];
+$('#filtros').innerHTML = FIL.map(f => `<button data-f="${f[0]}">${f[1]}</button>`).join('');
+let lista = [];
+function filtrar(f) {
+  $$('#filtros button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  lista = CARTAS.filter(c => f === 'todas' || c.tipo === f || c.elemento === f).sort((a, b) => (b.tipo === 'trunfo') - (a.tipo === 'trunfo')).map(c => c.n);
+  $('#grade').innerHTML = lista.map(n => `<button data-n="${n}" aria-label="${CARTAS[n].nome}">${carta(n, { mini: true })}</button>`).join('').replaceAll('<img ', '<img loading="lazy" '); $('#grade').scrollTop = 0;
+  $$('#grade button').forEach(b => { b.onclick = () => verCarta(+b.dataset.n); });
+}
+$('#filtros').onclick = e => { const b = e.target.closest('button'); if (b) filtrar(b.dataset.f); };
+$('#btCartas').onclick = () => { filtrar('todas'); ir('cartas'); };
+function verCarta(n) {
+  som('carta'); const i = lista.indexOf(n), p = painel(`${carta(n)}<div class="par" style="width:min(86vw,400px)"><button class="bt" id="ant">Anterior</button><button class="bt" id="pro">Próxima</button></div><button class="lk" data-fecha>Fechar</button>`, { nua: true });
+  p.querySelector('#ant').onclick = () => verCarta(lista[(i - 1 + lista.length) % lista.length]); p.querySelector('#pro').onclick = () => verCarta(lista[(i + 1) % lista.length]);
+}
+
+const RODA = `<div class="roda">${['agua', 'fogo', 'ar', 'terra'].map(e => `<div class="e-${e}" style="background:var(--el);color:#fff">${ic(e)}${ELEMENTOS[e].nome}<br>vence ${ELEMENTOS[ELEMENTOS[e].vence].nome}</div>`).join('')}</div>`;
+const REGRAS_CURTAS = `<ol><li>Cada jogador recebe 30 cartas e só vê a primeira da própria pilha.</li><li>Quem está na vez escolhe uma força para desafiar o outro.</li><li>O maior valor vence. Em Maldição, o menor vence.</li><li>O vencedor leva as duas cartas para o fim da pilha e escolhe a próxima força.</li><li>No empate, as cartas ficam no monte e a vez não muda. O próximo vencedor leva tudo.</li></ol>${RODA}<p>O elemento que vence ganha 10 pontos de vantagem.</p><p>Ofiúco vence todas as cartas, menos os 12 signos.</p>`;
+$('#textoRegras').innerHTML = `<h3>Como se joga</h3>${REGRAS_CURTAS.replace('<div class="roda">', '<h3>Elementos</h3><div class="roda">').replace('<p>Ofiúco', '<h3>A carta Super Trunfo</h3><p>Ofiúco')}
+<h3>Como se vence</h3><p>Na partida até a última carta, ganha quem ficar com as 60. Na partida rápida, ganha quem tiver mais cartas depois de 10 minutos.</p>
+<h3>Os tipos de carta</h3><ul><li><b>Signos:</b> equilibrados, quase sem Maldição, e os únicos que derrubam Ofiúco.</li><li><b>Lendas:</b> heróis e feras dos mitos de cada signo, com uma força muito alta.</li><li><b>Demônios:</b> fortes em quase tudo, mas fracos em Maldição.</li></ul>
+<h3>Jogando online</h3><p>Se alguém passar de 50 segundos sem escolher, o jogo escolhe uma força por ele. Se a conexão cair, abra o jogo e toque em Voltar para a sala.</p>
+<h3>Créditos</h3><p>Figuras das cartas compostas com ícones de <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (Lorc, Delapouite e outros autores), licença CC BY 3.0, modificados.</p>`;
+$('#btRegras').onclick = () => ir('regras');
+
+function ajustes() { return [['sons', 'Sons'], ['musica', 'Música'], ...('vibrate' in navigator ? [['vibra', 'Vibração']] : [])].map(([k, n]) => `<button class="troca" role="switch" data-p="${k}" aria-checked="${pref[k]}">${n}<i></i></button>`).join(''); }
+function ligarAjustes(p) { p.querySelectorAll('.troca').forEach(b => { b.onclick = () => { const k = b.dataset.p; mudar(k, !pref[k]); b.setAttribute('aria-checked', pref[k]); som('toque'); }; }); }
+$('#btAjustes').onclick = () => ligarAjustes(painel(`<h2>Sons e ajustes</h2>${ajustes()}<button class="bt principal" data-fecha>Pronto</button>`));
+
+// ---------- instalação ----------
+let convite = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; atualizarInicio(); });
+addEventListener('appinstalled', () => { convite = null; $('#btInstalar').hidden = true; recado('Eclipse instalado.'); });
+$('#btInstalar').onclick = async () => {
+  if (convite) { const c = convite; convite = null; c.prompt(); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  painel(`<h2>Instalar no celular</h2>${ios ? '<ol><li>Abra este endereço no Safari.</li><li>Toque no botão Compartilhar.</li><li>Escolha “Adicionar à Tela de Início”.</li><li>Toque em Adicionar.</li></ol>' : '<ol><li>Abra este endereço no Chrome.</li><li>Toque no menu de três pontos.</li><li>Escolha “Instalar app” ou “Adicionar à tela inicial”.</li></ol>'}<button class="bt principal" data-fecha>Entendi</button>`);
+};
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
+  // guarda as 60 ilustrações no aparelho para jogar sem internet
+  const c = await caches.open('ec-imagens-1'), tem = new Set((await c.keys()).map(q => q.url));
+  for (const u of ['img/verso.webp', 'fonts/titulo.woff2', 'fonts/texto-500.woff2', 'fonts/texto-800.woff2', ...CARTAS.map(q => `img/cartas/${q.id}.webp`)]) if (!tem.has(new URL(u, location.href).href)) await c.add(u).catch(() => {});
+}).catch(() => {});
+
+document.addEventListener('pointerdown', acordar);
+document.addEventListener('click', e => { if (e.target.closest('.bt,.lk,.volta,.opcoes button,.filtros button')) som('toque'); });
+
+$('#leque').innerHTML = ['leao-nemeia', 'umbrael', 'leao'].map(id => carta(CARTAS.find(c => c.id === id).n, { mini: true })).join('');
+atualizarInicio();
+const link = new URLSearchParams(location.search).get('sala');
+if (link) { history.replaceState(null, '', location.pathname); $('#onNome').value = guarda.ler('nome', ''); $('#onCodigo').value = link.toUpperCase().slice(0, 5); ir('online'); }
+if (new URLSearchParams(location.search).has('teste') || window.__EC_TESTE) window.__ec = { get V() { return V; }, get ocupada() { return ocupada; } };

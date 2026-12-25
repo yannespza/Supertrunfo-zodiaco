@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eclipse: Super Trunfo do Zodíaco</title>
+<meta name="description" content="Signos, lendas e demônios em um Super Trunfo de 60 cartas. Jogue contra o bot ou online com um amigo.">
+<meta name="theme-color" content="#16245f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Eclipse">
+<meta property="og:title" content="Eclipse: Super Trunfo do Zodíaco">
+<meta property="og:description" content="Signos, lendas e demônios em 60 cartas. Entre na sala e jogue comigo.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/titulo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<main id="inicio" class="tela ativa">
+  <div class="capa">
+    <div class="leque" id="leque" aria-hidden="true"></div>
+    <h1>Eclipse</h1>
+    <p>Super Trunfo do Zodíaco</p>
+  </div>
+  <nav class="menu">
+    <button class="bt principal" id="btContinuar" hidden>Continuar partida</button>
+    <button class="bt principal" id="btVoltarSala" hidden>Voltar para a sala</button>
+    <button class="bt principal" id="btSolo">Jogar contra o bot</button>
+    <button class="bt" id="btOnline">Jogar com um amigo</button>
+    <div class="par"><button class="bt" id="btCartas">Cartas</button><button class="bt" id="btRegras">Regras</button></div>
+    <div class="par baixo"><button class="lk" id="btAjustes">Sons e ajustes</button><button class="lk" id="btInstalar" hidden>Instalar no celular</button></div>
+  </nav>
+</main>
+
+<section id="solo" class="tela">
+  <header class="topo"><button class="volta" data-ir="inicio" aria-label="Voltar">‹</button><h2>Contra o bot</h2></header>
+  <div class="corpo">
+    <h3>Dificuldade</h3>
+    <div class="opcoes" id="opNivel">
+      <button data-v="facil"><b>Aprendiz</b><span>Erra bastante. Bom para conhecer as cartas.</span></button>
+      <button data-v="medio"><b>Astrólogo</b><span>Joga bem, mas às vezes escolhe a segunda melhor força.</span></button>
+      <button data-v="dificil"><b>Oráculo</b><span>Sempre escolhe a melhor chance da carta.</span></button>
+    </div>
+    <h3>Duração</h3>
+    <div class="opcoes" id="opModo">
+      <button data-v="rapida"><b>Rápida</b><span>10 minutos. Vence quem tiver mais cartas.</span></button>
+      <button data-v="completa"><b>Até a última carta</b><span>Vence quem ficar com as 60. Pode passar de 20 minutos.</span></button>
+    </div>
+    <button class="bt principal" id="btComecar">Embaralhar e começar</button>
+    <p class="nota" id="placarSolo"></p>
+  </div>
+</section>
+
+<section id="online" class="tela">
+  <header class="topo"><button class="volta" data-ir="inicio" aria-label="Voltar">‹</button><h2>Com um amigo</h2></header>
+  <div class="corpo">
+    <label class="campo">Seu nome<input id="onNome" maxlength="16" autocomplete="nickname" enterkeyhint="done"></label>
+    <div class="bloco">
+      <h3>Criar uma sala</h3>
+      <div class="opcoes linha" id="opModoOn">
+        <button data-v="rapida"><b>Rápida</b><span>10 minutos</span></button>
+        <button data-v="completa"><b>Até a última carta</b><span>Sem tempo</span></button>
+      </div>
+      <button class="bt principal" id="btCriar">Criar sala</button>
+    </div>
+    <div class="bloco">
+      <h3>Entrar em uma sala</h3>
+      <label class="campo">Código de 5 letras<input id="onCodigo" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go"></label>
+      <button class="bt" id="btEntrar">Entrar na sala</button>
+    </div>
+  </div>
+</section>
+
+<section id="sala" class="tela">
+  <header class="topo"><button class="volta" id="btSairSala" aria-label="Sair da sala">‹</button><h2>Sala criada</h2></header>
+  <div class="corpo centro">
+    <div class="verso girando"></div>
+    <p>Mande o código para seu amigo. A partida começa quando ele entrar.</p>
+    <output id="salaCodigo" class="codigo"></output>
+    <button class="bt principal" id="btConvidar">Enviar convite</button>
+  </div>
+</section>
+
+<section id="cartas" class="tela">
+  <header class="topo"><button class="volta" data-ir="inicio" aria-label="Voltar">‹</button><h2>As 60 cartas</h2></header>
+  <div class="filtros" id="filtros"></div>
+  <div class="grade" id="grade"></div>
+</section>
+
+<section id="regras" class="tela">
+  <header class="topo"><button class="volta" data-ir="inicio" aria-label="Voltar">‹</button><h2>Regras</h2></header>
+  <div class="corpo texto" id="textoRegras"></div>
+</section>
+
+<section id="jogo" class="tela">
+  <header class="rival">
+    <button class="volta" id="btMenuJogo" aria-label="Menu da partida">≡</button>
+    <div class="quem"><b id="nomeRival"></b><span id="estadoRival"></span></div>
+    <div id="relogio" class="relogio" hidden></div>
+    <div class="conta" id="contaRival"><i class="verso"></i><b></b></div>
+  </header>
+  <div class="barra" aria-hidden="true"><i id="barraMinha"></i></div>
+  <div class="mesa" id="mesa">
+    <div id="minhaCarta"></div>
+    <div id="duelo" hidden></div>
+  </div>
+  <footer class="eu">
+    <div class="conta" id="contaMinha"><i class="verso"></i><b></b></div>
+    <p id="aviso" aria-live="polite"></p>
+    <div class="conta monte" id="contaMonte" hidden><i class="verso"></i><b></b></div>
+  </footer>
+</section>
+
+<div id="folha" class="folha" hidden><div class="fundo"></div><div class="painel" role="dialog" aria-modal="true"></div></div>
+<div id="recado" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
