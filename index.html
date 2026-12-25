@@ -32,6 +32,7 @@
     <button class="bt principal" id="btSolo">Jogar contra o bot</button>
     <button class="bt" id="btOnline">Jogar com um amigo</button>
     <div class="par"><button class="bt" id="btCartas">Cartas</button><button class="bt" id="btRegras">Regras</button></div>
+    <div class="par"><button class="bt" id="btRanking">Ranking</button><button class="bt" id="btConquistas">Conquistas</button></div>
     <div class="par baixo"><button class="lk" id="btAjustes">Sons e ajustes</button><button class="lk" id="btInstalar" hidden>Instalar no celular</button></div>
   </nav>
 </main>
@@ -96,6 +97,28 @@
   <div class="corpo texto" id="textoRegras"></div>
 </section>
 
+<section id="ranking" class="tela">
+  <header class="topo"><button class="volta" data-ir="inicio" aria-label="Voltar">‹</button><h2>Ranking</h2></header>
+  <div class="corpo">
+    <p class="nota" id="rkMeu" aria-live="polite"></p>
+    <ol id="rkLista" class="rk"></ol>
+    <p class="nota">Vitória online vale 5 pontos. Contra o bot: Aprendiz 1, Astrólogo 2 e Oráculo 3.</p>
+    <div class="bloco">
+      <label class="campo">Seu nome no ranking<input id="rkNome" maxlength="16" autocomplete="nickname" enterkeyhint="done"></label>
+      <button class="bt" id="rkSalvar">Salvar nome</button>
+    </div>
+  </div>
+</section>
+
+<section id="conquistas" class="tela">
+  <header class="topo"><button class="volta" data-ir="inicio" aria-label="Voltar">‹</button><h2>Conquistas</h2></header>
+  <div class="corpo">
+    <div class="numeros" id="cqNumeros"></div>
+    <p class="nota" id="cqTotal"></p>
+    <ul id="cqLista" class="cq"></ul>
+  </div>
+</section>
+
 <section id="jogo" class="tela">
   <header class="rival">
     <button class="volta" id="btMenuJogo" aria-label="Menu da partida">≡</button>
@@ -107,11 +130,14 @@
   <div class="mesa" id="mesa">
     <div id="minhaCarta"></div>
     <div id="duelo" hidden></div>
+    <div id="balaoRival" class="balao rival" hidden></div>
+    <div id="balaoEu" class="balao eu" hidden></div>
   </div>
   <footer class="eu">
     <div class="conta" id="contaMinha"><i class="verso"></i><b></b></div>
     <p id="aviso" aria-live="polite"></p>
     <div class="conta monte" id="contaMonte" hidden><i class="verso"></i><b></b></div>
+    <button class="volta" id="btReagir" aria-label="Enviar uma reação" hidden></button>
   </footer>
 </section>
 

@@ -12,6 +12,15 @@ export async function chamar(fn, corpo) {
   } finally { clearTimeout(t); }
 }
 
+// identificador secreto deste aparelho no ranking (nunca aparece para outros jogadores)
+export function jogador() {
+  try {
+    let id = localStorage.getItem('ec_jogador');
+    if (!id) { id = crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)); localStorage.setItem('ec_jogador', id); }
+    return id;
+  } catch { return null; }
+}
+
 const K = 'ec_sala';
 export const sessao = {
   ler() { try { return JSON.parse(localStorage.getItem(K)); } catch { return null; } },
@@ -42,6 +51,7 @@ export function acompanhar(sala, aoMudar, aoCair, aoSumir) {
       return false;
     },
     async revanche() { receber(await chamar('ec_revanche', args)); },
+    async reagir(n) { try { receber(await chamar('ec_reagir', { ...args, p_r: n })); } catch { /* reação perdida não atrapalha o jogo */ } },
     async sair() { parar(); try { await chamar('ec_sair', args); } catch { /* o tempo por jogada resolve */ } },
   };
 }

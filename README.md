@@ -8,6 +8,7 @@ Jogo de cartas para celular no estilo Super Trunfo: 12 signos, 24 lendas, 23 dem
 - Elementos dão 10 pontos de vantagem: água > fogo > ar > terra > água
 - Modos: até a última carta ou rápida (10 minutos)
 - Bot em três níveis e partida online por código de sala
+- Ranking geral (5 pontos por vitória online; 1, 2 ou 3 contra o bot), 13 conquistas e reações rápidas no online
 
 ## Onde mexer
 
@@ -15,14 +16,18 @@ Jogo de cartas para celular no estilo Super Trunfo: 12 signos, 24 lendas, 23 dem
 |---|---|
 | Nomes, valores e textos das cartas | `js/cards.js` (depois rode `node tools/gerar-sql.mjs` e aplique `supabase/cartas.sql`) |
 | Ilustrações | `img/cartas/<id>.webp`, quadradas (720 x 720) |
-| Regras | `js/engine.js` (solo) e `supabase/esquema.sql` (online) |
+| Regras | `js/engine.js` (solo) e `supabase/001_salas.sql` (online) |
+| Ranking e reações (servidor) | `supabase/002_ranking_reacoes.sql` |
+| Conquistas | lista `CONQ` em `js/main.js` |
 | Telas | `index.html`, `css/style.css`, `js/main.js` |
 
 Ao trocar uma ilustração mantendo o mesmo nome de arquivo, aumente `ec-imagens-1` em `sw.js` e em `js/main.js` para os celulares baixarem a nova.
 
 ## Online
 
-As salas ficam na tabela `ec_rooms` do Supabase. O app não lê a tabela: só chama as funções `ec_criar`, `ec_entrar`, `ec_estado`, `ec_jogar`, `ec_revanche` e `ec_sair`. As pilhas ficam no servidor e cada jogador recebe apenas a própria carta do topo, então ninguém consegue ver a carta do outro antes da hora.
+As salas ficam na tabela `ec_rooms` do Supabase e o ranking na `ec_ranking`. O app não lê as tabelas: só chama as funções `ec_criar`, `ec_entrar`, `ec_estado`, `ec_jogar`, `ec_revanche`, `ec_sair`, `ec_reagir`, `ec_bot` e `ec_ranking_top`. Para montar o banco do zero, aplique `001_salas.sql`, `cartas.sql` e `002_ranking_reacoes.sql`, nessa ordem. As pilhas ficam no servidor e cada jogador recebe apenas a própria carta do topo, então ninguém consegue ver a carta do outro antes da hora.
+
+No ranking, a vitória online é registrada pelo servidor. O resultado contra o bot é enviado pelo aparelho (até 80 por dia), então vale como placar entre amigos, não como competição à prova de trapaça.
 
 ## Testes
 
