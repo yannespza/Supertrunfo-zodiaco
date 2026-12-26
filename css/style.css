@@ -103,7 +103,10 @@ h1{font-size:clamp(64px,21vw,104px);color:var(--ouro);text-shadow:0 4px 0 var(--
 .conta{display:flex;align-items:center;gap:7px;font-size:27px;font-variant-numeric:lining-nums tabular-nums}.conta .verso{width:27px}
 .conta.sobe b{animation:sobe .5s}@keyframes sobe{40%{transform:scale(1.5);color:var(--ouro)}}
 .monte{color:var(--ouro)}
-.relogio{font-weight:800;font-size:21px;font-variant-numeric:lining-nums tabular-nums}.relogio.fim{color:#ff9b7d}
+.valendo{font-weight:800;font-size:16px;padding:5px 11px;border-radius:16px;box-shadow:inset 0 0 0 1px #5a70bd;white-space:nowrap}.valendo.alta{background:var(--ouro);color:var(--tinta);box-shadow:none}
+.aumento{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;background:rgba(14,23,63,.9);pointer-events:none;animation:sobeAposta 2.1s ease-out forwards}
+.aumento b{font:600 min(13cqw,60px)/1 Titulo,serif;color:var(--ouro)}
+@keyframes sobeAposta{0%{opacity:0;transform:scale(1.15)}10%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
 .barra{height:6px;background:var(--brasa)}.barra i{display:block;height:100%;width:50%;background:var(--ouro);transition:width .6s}
 #aviso{flex:1;text-align:center;font-weight:800;line-height:1.2}
 .mesa{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;container-type:size}
@@ -117,7 +120,7 @@ h1{font-size:clamp(64px,21vw,104px);color:var(--ouro);text-shadow:0 4px 0 var(--
 #duelo .lados{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(100%,58cqh,460px)}
 .lado{display:flex;flex-direction:column;gap:8px;text-align:center;min-width:0}
 .lado>span{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vira{perspective:900px}.vira .dentro{position:relative;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,.1,.3,1)}
+.vira{perspective:900px}.vira .dentro{position:relative;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.4,.1,.3,1)}
 .vira .verso{position:absolute;inset:0;aspect-ratio:auto;border-radius:4.2%/3.1%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .vira .carta{transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .vira.aberta .dentro{transform:rotateY(180deg)}
@@ -125,7 +128,7 @@ h1{font-size:clamp(64px,21vw,104px);color:var(--ouro);text-shadow:0 4px 0 var(--
 .lado .bonus{min-height:22px;font-size:15.5px;line-height:1.2;color:var(--ouro)}
 .lado.ganhou .carta{box-shadow:0 0 0 4px var(--ouro),0 0 44px 6px var(--luz)}.lado.ganhou .num{color:var(--ouro)}
 .lado.perdeu{opacity:.5;transition:opacity .3s}
-.lado.voa-baixo .vira{animation:baixo .45s ease-in forwards}.lado.voa-cima .vira{animation:cima .45s ease-in forwards}.lado.voa-monte .vira{animation:some .45s ease-in forwards}
+.lado.voa-baixo .vira{animation:baixo .3s ease-in forwards}.lado.voa-cima .vira{animation:cima .3s ease-in forwards}.lado.voa-monte .vira{animation:some .3s ease-in forwards}
 @keyframes baixo{to{transform:translateY(75cqh) scale(.3);opacity:0}}@keyframes cima{to{transform:translateY(-75cqh) scale(.3);opacity:0}}@keyframes some{to{transform:scale(.3);opacity:0}}
 #duelo .res{min-height:3em;text-align:center;font-size:18px;line-height:1.25}#duelo .res b{display:block;font:600 min(9cqw,38px)/1.05 Titulo,serif}
 

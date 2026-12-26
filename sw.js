@@ -1,6 +1,6 @@
 // Funciona sem internet. Código: rede primeiro (sempre a versão nova). Imagens e fontes: guardadas no aparelho.
 // Ao trocar uma imagem por outra com o mesmo nome, aumente o número de IMAGENS aqui e em js/main.js.
-const CODIGO = 'ec-codigo-2', IMAGENS = 'ec-imagens-1';
+const CODIGO = 'ec-codigo-3', IMAGENS = 'ec-imagens-1';
 const ARQ = ['./', 'index.html', 'css/style.css', 'js/main.js', 'js/cards.js', 'js/engine.js', 'js/icons.js', 'js/sound.js', 'js/online.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CODIGO).then(c => c.addAll(ARQ.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

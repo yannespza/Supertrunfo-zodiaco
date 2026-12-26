@@ -21,34 +21,33 @@ export function embaralhar(a, rnd = Math.random) {
   return a;
 }
 
-export function novaPartida(rnd = Math.random) {
+// aposta crescente: quantas cartas o vencedor pega do rival nesta rodada
+export const PASSO = { completa: 20, rapida: 10 };
+export const aposta = (rodada, modo) => Math.min(4, 1 + Math.floor((rodada - 1) / (PASSO[modo] || 20)));
+
+export function novaPartida(modo = 'completa', rnd = Math.random) {
   const m = embaralhar(CARTAS.map(c => c.n), rnd);
-  return { pilhas: [m.slice(0, 30), m.slice(30)], monte: [], vez: rnd() < 0.5 ? 0 : 1, rodada: 1, fim: null, ultima: null };
+  return { modo, pilhas: [m.slice(0, 30), m.slice(30)], monte: [], vez: rnd() < 0.5 ? 0 : 1, rodada: 1, fim: null, ultima: null };
 }
 
 // quem está na vez desafia no atributo k; altera S e devolve o resumo da rodada
 export function jogar(S, k) {
-  const x = S.pilhas[0].shift(), y = S.pilhas[1].shift();
-  const r = comparar(x, y, k);
-  const monteAntes = S.monte.length;
-  S.ultima = { rodada: S.rodada, k, quem: S.vez, cartas: [x, y], ...r, monteAntes, ganho: 0 };
-  if (r.vencedor === -1) S.monte.push(x, y);
+  const [x, y] = [S.pilhas[0][0], S.pilhas[1][0]], q = aposta(S.rodada, S.modo);
+  const r = comparar(x, y, k), monteAntes = S.monte.length;
+  S.ultima = { rodada: S.rodada, k, quem: S.vez, cartas: [x, y], ...r, monteAntes, ganho: 0, valor: q };
+  if (r.vencedor === -1) S.monte.push(...S.pilhas[0].splice(0, q), ...S.pilhas[1].splice(0, q));
   else {
-    const w = r.vencedor, dele = w === 0 ? [x, y] : [y, x];
-    S.pilhas[w].push(...dele, ...S.monte);
-    S.ultima.ganho = 2 + S.monte.length;
+    const w = r.vencedor, tomadas = S.pilhas[1 - w].splice(0, q);
+    S.pilhas[w].push(S.pilhas[w].shift(), ...tomadas, ...S.monte);
+    S.ultima.ganho = tomadas.length + S.monte.length;
     S.monte = []; S.vez = w;
   }
+  S.ultima.monteDepois = S.monte.length;
   S.rodada++;
   const [a, b] = [S.pilhas[0].length, S.pilhas[1].length];
   if (!a && !b) S.fim = { vencedor: -1, motivo: 'empate' };
-  else if (!a || !b) S.fim = { vencedor: a ? 0 : 1, motivo: 'cartas' };
+  else if (!a || !b) { const w = a ? 0 : 1; S.pilhas[w].push(...S.monte); S.monte = []; S.fim = { vencedor: w, motivo: 'cartas' }; }
   return S.ultima;
-}
-
-export function encerrarPorTempo(S) {
-  const [a, b] = S.pilhas.map(p => p.length);
-  S.fim = { vencedor: a === b ? -1 : a > b ? 0 : 1, motivo: 'tempo' };
 }
 
 // chance de cada atributo da carta x contra um conjunto de cartas possíveis

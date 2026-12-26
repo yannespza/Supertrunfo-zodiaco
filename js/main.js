@@ -1,5 +1,5 @@
 import { CARTAS, ATRIBUTOS, ELEMENTOS, TIPOS, BONUS } from './cards.js';
-import { novaPartida, jogar, escolhaBot, encerrarPorTempo } from './engine.js';
+import { novaPartida, jogar, escolhaBot, aposta, PASSO } from './engine.js';
 import { ic } from './icons.js';
 import { som, vibrar, acordar, mudar, pref } from './sound.js';
 import { chamar, sessao, acompanhar, jogador } from './online.js';
@@ -61,7 +61,7 @@ let ocupada = false, espera = null, chave = 0;
 
 function abrirMesa(partida) {
   P = partida; V = null; mostrada = 0; ocupada = false; espera = null; chave++; serie = 0; minimo = 60;
-  $('#btReagir').hidden = partida.tipo !== 'online'; $('#balaoRival').hidden = $('#balaoEu').hidden = true;
+  $('#btReagir').hidden = partida.tipo !== 'online'; $('#balaoRival').hidden = $('#balaoEu').hidden = $('#aumento').hidden = true;
   $('#duelo').hidden = true; $('#duelo').innerHTML = ''; $('#minhaCarta').innerHTML = '';
   ir('jogo'); telaAcesa();
 }
@@ -72,7 +72,9 @@ async function receber(v) {
     if (!V) mostrada = v.ultima ? v.ultima.rodada : 0; // entrou no meio: não repete a rodada passada
     if (v.rodada <= 1 && !v.ultima) mostrada = 0;      // revanche
     if (v.ultima && v.ultima.rodada !== mostrada) { mostrada = v.ultima.rodada; await animar(v.ultima, v); if (minha !== chave) return; marcarRodada(v.ultima, v); }
-    const antes = V; V = v; desenhar(v, antes);
+    const antes = V; V = v;
+    if (antes && !v.fim && v.rodada > antes.rodada && aposta(v.rodada, v.modo) > aposta(antes.rodada, antes.modo)) avisarAposta(v);
+    desenhar(v, antes);
     if (v.fim) mostrarFim(v, !!antes && !antes.fim);
   } finally { if (minha === chave) { ocupada = false; if (espera) { const e = espera; espera = null; receber(e); } } }
 }
@@ -90,10 +92,21 @@ function desenhar(v, antes) {
     som('carta');
   }
   $('#aviso').textContent = v.fim ? '' : vez ? 'Sua vez. Toque em uma força.' : `${v.rival} está escolhendo…`;
-  estadoRival(v); relogio(v);
+  estadoRival(v);
   if (vez) P.minhaVez?.(); else if (!v.fim) P.vezRival?.();
 }
-function estadoRival(v) { $('#estadoRival').textContent = P?.tipo === 'online' ? (v.rivalOnline ? `Rodada ${v.rodada}` : 'Sem conexão. Se demorar, o jogo escolhe por ele.') : `Rodada ${v.rodada}`; }
+function estadoRival(v) {
+  const q = aposta(v.rodada, v.modo), a = $('#valendo');
+  $('#estadoRival').textContent = P?.tipo === 'online' && !v.rivalOnline ? 'Sem conexão. Se demorar, o jogo escolhe por ele.' : `Rodada ${v.rodada}`;
+  a.textContent = `Vale ${q}`; a.setAttribute('aria-label', `O vencedor pega ${plural(q, 'carta', 'cartas')}`); a.classList.toggle('alta', q > 1);
+}
+// aviso grande quando a aposta sobe
+let tAposta = null;
+function avisarAposta(v) {
+  const q = aposta(v.rodada, v.modo), e = $('#aumento');
+  e.innerHTML = `<b>Agora valem ${q} cartas!</b>Quem vencer a rodada pega ${q} cartas do outro.`; e.hidden = true; void e.offsetWidth; e.hidden = false;
+  som('trunfo'); vibrar([30, 50, 30]); clearTimeout(tAposta); tAposta = setTimeout(() => { e.hidden = true; }, 2100);
+}
 function escolher(k) {
   if (!V?.minhaVez || ocupada || V.fim) return;
   acordar(); som('desafio'); vibrar(12);
@@ -111,44 +124,34 @@ async function animar(u, v) {
   const bon = (b, e1, e2) => b ? `${a.menor ? '−' : '+'}${BONUS}: ${ELEMENTOS[e1].nome} vence ${ELEMENTOS[e2].nome}` : '';
   const lado = (id, n, nome, aberta) => `<div class="lado" id="${id}"><span>${nome}</span><div class="vira ${aberta ? 'aberta' : ''}"><div class="dentro"><i class="verso"></i>${carta(n, { mini: true })}</div></div><div class="num">${aberta ? CARTAS[n].v[u.k] : '?'}</div><div class="bonus"></div></div>`;
   d.innerHTML = `<div class="titulo">${quem}<strong>${ic(a.id)}${a.nome}</strong>${a.menor ? 'O menor valor vence' : 'O maior valor vence'}</div><div class="lados">${lado('ladoEu', u.minha, 'Você', true)}${lado('ladoRival', u.dela, esc(v.rival), false)}</div><div class="res" aria-live="polite"></div>`;
-  d.hidden = false; d.onclick = () => pular?.();
+  $('#aumento').hidden = true; d.hidden = false; d.onclick = () => pular?.();
   if (!u.euDesafiei) som('desafio');
-  await pausa(750); if (!ok()) return;
+  await pausa(450); if (!ok()) return;
   $('#ladoRival .vira').classList.add('aberta'); som('vira');
-  await dorme(520); if (!ok()) return;
+  await dorme(400); if (!ok()) return;
   $('#ladoRival .num').textContent = CARTAS[u.dela].v[u.k];
   if (!u.trunfo && (u.bm || u.br)) {
-    await pausa(450); if (!ok()) return;
+    await pausa(400); if (!ok()) return;
     if (u.bm) { $('#ladoEu .num').textContent = u.vm; $('#ladoEu .bonus').textContent = bon(u.bm, elx, ely); }
     if (u.br) { $('#ladoRival .num').textContent = u.vr; $('#ladoRival .bonus').textContent = bon(u.br, ely, elx); }
     som('toque');
   }
-  await pausa(450); if (!ok()) return;
+  await pausa(250); if (!ok()) return;
   const res = d.querySelector('.res'), g = u.res;
   if (g > 0) { $('#ladoEu').classList.add('ganhou'); $('#ladoRival').classList.add('perdeu'); }
   if (g < 0) { $('#ladoRival').classList.add('ganhou'); $('#ladoEu').classList.add('perdeu'); }
   const por = u.trunfo === 'vence' ? 'Ofiúco vence qualquer força.' : u.trunfo === 'cai' ? 'Os signos derrubam Ofiúco.' : '';
   const levou = plural(u.ganho, 'carta', 'cartas');
-  res.innerHTML = g > 0 ? `<b>Você venceu</b>${por} Você levou ${levou}.` : g < 0 ? `<b>${esc(v.rival)} venceu</b>${por} Levou ${levou}.` : `<b>Empate</b>As cartas ficam no monte: ${u.monteAntes + 2} em jogo.`;
+  res.innerHTML = g > 0 ? `<b>Você venceu</b>${por} Você pegou ${levou}.` : g < 0 ? `<b>${esc(v.rival)} venceu</b>${por} Pegou ${levou}${u.monteAntes ? '' : ' de você'}.` : `<b>Empate</b>O monte tem ${plural(u.monteDepois ?? u.monteAntes + 2, 'carta', 'cartas')}. O próximo vencedor leva tudo.`;
   if (u.trunfo) som('trunfo'); som(g > 0 ? 'ganha' : g < 0 ? 'perde' : 'empata'); vibrar(g > 0 ? [20, 40, 40] : 25);
-  await pausa(u.trunfo ? 3000 : 2300); if (!ok()) return;
+  await pausa(u.trunfo ? 2600 : 1200); if (!ok()) return;
   const v0 = g > 0 ? 'voa-baixo' : g < 0 ? 'voa-cima' : 'voa-monte'; $$('#duelo .lado').forEach(l => l.classList.add(v0)); som('carta');
-  await dorme(400); if (!ok()) return;
+  await dorme(280); if (!ok()) return;
   d.hidden = true; d.innerHTML = '';
 }
 
-// relógio do modo rápido
-let tRel = null;
-function relogio(v) {
-  clearInterval(tRel); const r = $('#relogio');
-  if (v.restaPartida == null) { r.hidden = true; return; }
-  const alvo = performance.now() + v.restaPartida * 1000; r.hidden = false;
-  const pinta = () => { const s = v.fim ? 0 : Math.max(0, Math.ceil((P?.resta?.() ?? (alvo - performance.now())) / 1000)); r.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; r.classList.toggle('fim', s <= 60); };
-  pinta(); if (!v.fim) tRel = setInterval(pinta, 500);
-}
-
 function mostrarFim(v, primeira) {
-  clearInterval(tRel); const { res, motivo } = v.fim, online = P.tipo === 'online';
+  const { res, motivo } = v.fim, online = P.tipo === 'online';
   if (primeira) { som(res >= 0 ? 'vitoria' : 'derrota'); P.terminou?.(res); marcarFim(v); }
   const txt = motivo === 'saiu' ? `${esc(v.rival)} saiu da partida.` : motivo === 'tempo' ? `O tempo acabou: ${v.n} cartas suas contra ${v.nRival} de ${esc(v.rival)}.` : res > 0 ? 'Você ficou com as 60 cartas.' : res < 0 ? `${esc(v.rival)} ficou com as 60 cartas.` : 'Ninguém ficou com cartas.';
   const placar = online ? `<p class="placar">Você ${v.vitorias[0]} x ${v.vitorias[1]} ${esc(v.rival)}</p>` : guarda.ler('nome', '') ? '' : '<p>Seus resultados ficam guardados. Escreva seu nome no Ranking para pontuar.</p>';
@@ -158,7 +161,7 @@ function mostrarFim(v, primeira) {
   if (b) { if (v.revanche?.[0]) { b.disabled = true; b.textContent = `Esperando ${v.rival}…`; } b.onclick = () => { b.disabled = true; acordar(); P.novamente(); }; }
   p.querySelector('#fimSair').onclick = () => { fechar(); const q = P; P = null; chave++; q?.sair(); paraInicio(); };
 }
-function suspender() { chave++; clearInterval(tRel); P?.pausar?.(); P = null; V = null; $('#duelo').hidden = true; trava?.release?.().catch(() => {}); trava = null; }
+function suspender() { chave++; P?.pausar?.(); P = null; V = null; $('#duelo').hidden = true; trava?.release?.().catch(() => {}); trava = null; }
 
 let trava = null;
 async function telaAcesa() { try { trava = await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ } }
@@ -173,23 +176,22 @@ $('#btMenuJogo').onclick = () => {
 
 // ---------- contra o bot ----------
 function iniciarSolo(dado) {
-  const D = dado || { S: novaPartida(), nivel: guarda.ler('nivel', 'medio'), modo: guarda.ler('modo', 'rapida'), resta: 600000 };
-  let tBot = null, passou = performance.now(), vivo = true;
+  const modo = guarda.ler('modo', 'completa'), D = dado || { S: novaPartida(modo), nivel: guarda.ler('nivel', 'medio'), modo };
+  D.S.modo ||= D.modo; // partidas guardadas antes da aposta crescente
+  let tBot = null, vivo = true;
   const salvar = () => { if (vivo && !D.S.fim) guarda.por('solo', D); };
-  // o tempo do modo rápido só corre com o jogo aberto
-  const bate = setInterval(() => { const t = performance.now(), d = t - passou; passou = t; if (D.modo !== 'rapida' || document.hidden || D.S.fim || d > 3000) return; D.resta -= d; if (D.resta <= 0 && !ocupada) { encerrarPorTempo(D.S); clearTimeout(tBot); receber(ver()); } }, 500);
   const ver = () => {
     const S = D.S, u = S.ultima;
     return { eu: 'Você', rival: NIVEL[D.nivel], n: S.pilhas[0].length, nRival: S.pilhas[1].length, carta: S.pilhas[0][0], monte: S.monte.length, minhaVez: S.vez === 0, rodada: S.rodada,
-      ultima: u && normal(u, 0), fim: S.fim && { res: S.fim.vencedor === -1 ? 0 : S.fim.vencedor === 0 ? 1 : -1, motivo: S.fim.motivo }, vitorias: [0, 0], revanche: [false, false], restaPartida: D.modo === 'rapida' ? D.resta / 1000 : null };
+      ultima: u && normal(u, 0), fim: S.fim && { res: S.fim.vencedor === -1 ? 0 : S.fim.vencedor === 0 ? 1 : -1, motivo: S.fim.motivo }, vitorias: [0, 0], revanche: [false, false], modo: D.modo };
   };
-  const rodar = k => { jogar(D.S, k); if (!D.S.fim && D.modo === 'rapida' && D.resta <= 0) encerrarPorTempo(D.S); salvar(); receber(ver()); };
-  const parar = () => { vivo = false; clearInterval(bate); clearTimeout(tBot); };
+  const rodar = k => { jogar(D.S, k); salvar(); receber(ver()); };
+  const parar = () => { vivo = false; clearTimeout(tBot); };
   abrirMesa({
-    tipo: 'solo', nivel: D.nivel, jogar: rodar, resta: () => D.resta,
-    vezRival() { clearTimeout(tBot); tBot = setTimeout(() => { if (vivo && !D.S.fim && D.S.vez === 1) rodar(escolhaBot(D.S.pilhas[1][0], D.nivel)); }, 900 + Math.random() * 700); },
+    tipo: 'solo', nivel: D.nivel, jogar: rodar,
+    vezRival() { clearTimeout(tBot); tBot = setTimeout(() => { if (vivo && !D.S.fim && D.S.vez === 1) rodar(escolhaBot(D.S.pilhas[1][0], D.nivel)); }, 600 + Math.random() * 500 + ($('#aumento').hidden ? 0 : 1500)); },
     terminou(r) { guarda.tirar('solo'); const p = guarda.ler('placar', {}); const q = p[D.nivel] ||= [0, 0]; if (r > 0) q[0]++; if (r < 0) q[1]++; guarda.por('placar', p); if (r !== 0) filaBot(D.nivel, r > 0); },
-    novamente() { parar(); fechar(); iniciarSolo({ S: novaPartida(), nivel: D.nivel, modo: D.modo, resta: 600000 }); },
+    novamente() { parar(); fechar(); iniciarSolo({ S: novaPartida(D.modo), nivel: D.nivel, modo: D.modo }); },
     pausar() { salvar(); parar(); }, sair: parar,
   });
   salvar(); receber(ver());
@@ -197,7 +199,7 @@ function iniciarSolo(dado) {
 // resumo da rodada do ponto de vista de um jogador (s = 0 ou 1)
 function normal(u, s) {
   const o = s === 0 ? ['vx', 'vy', 'bx', 'by'] : ['vy', 'vx', 'by', 'bx'];
-  return { rodada: u.rodada, k: u.k, euDesafiei: u.quem === s, auto: !!u.auto, minha: u.cartas[s], dela: u.cartas[1 - s], vm: u[o[0]], vr: u[o[1]], bm: u[o[2]], br: u[o[3]], res: u.vencedor === -1 ? 0 : u.vencedor === s ? 1 : -1, trunfo: u.trunfo, ganho: u.ganho, monteAntes: u.monteAntes };
+  return { rodada: u.rodada, k: u.k, euDesafiei: u.quem === s, auto: !!u.auto, minha: u.cartas[s], dela: u.cartas[1 - s], vm: u[o[0]], vr: u[o[1]], bm: u[o[2]], br: u[o[3]], res: u.vencedor === -1 ? 0 : u.vencedor === s ? 1 : -1, trunfo: u.trunfo, ganho: u.ganho, monteAntes: u.monteAntes, monteDepois: u.monteDepois };
 }
 
 // ---------- online ----------
@@ -231,7 +233,7 @@ async function pedirSala(bt, fn, corpo) {
   try { const r = await chamar(fn, { ...corpo, p_nome: nome, p_jogador: jogador() }); if (r.erro) recado(ERROS[r.erro] || 'Não deu certo. Tente de novo.'); else entrarNaSala({ code: r.visao.code, token: r.token }); }
   catch (e) { recado(e.message === 'inativo' ? 'O modo online ainda não foi ativado no servidor.' : 'Sem conexão com o servidor. Confira a internet.', 4000); } finally { bt.disabled = false; }
 }
-$('#btCriar').onclick = e => pedirSala(e.currentTarget, 'ec_criar', { p_modo: guarda.ler('modoOn', 'rapida') });
+$('#btCriar').onclick = e => pedirSala(e.currentTarget, 'ec_criar', { p_modo: guarda.ler('modoOn', 'completa') });
 $('#btEntrar').onclick = e => { const c = $('#onCodigo').value.trim().toUpperCase(); if (c.length !== 5) { recado('O código tem 5 letras ou números.'); return; } pedirSala(e.currentTarget, 'ec_entrar', { p_code: c }); };
 $('#onCodigo').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); };
 $('#onCodigo').onkeydown = e => { if (e.key === 'Enter') $('#btEntrar').click(); };
@@ -253,7 +255,7 @@ function opcoes(sel, chaveG, padrao) {
   const marca = v => $$(`${sel} button`).forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); });
   $$(`${sel} button`).forEach(b => { b.onclick = () => { guarda.por(chaveG, b.dataset.v); marca(b.dataset.v); }; }); marca(guarda.ler(chaveG, padrao));
 }
-opcoes('#opNivel', 'nivel', 'medio'); opcoes('#opModo', 'modo', 'rapida'); opcoes('#opModoOn', 'modoOn', 'rapida');
+opcoes('#opNivel', 'nivel', 'medio'); opcoes('#opModo', 'modo', 'completa'); opcoes('#opModoOn', 'modoOn', 'completa');
 $('#btSolo').onclick = () => { const p = guarda.ler('placar', {}); $('#placarSolo').textContent = Object.entries(p).map(([n, q]) => `${NIVEL[n]}: ${plural(q[0], 'vitória', 'vitórias')} e ${plural(q[1], 'derrota', 'derrotas')}`).join('. '); ir('solo'); };
 $('#btComecar').onclick = () => iniciarSolo();
 $('#btContinuar').onclick = () => { const d = guarda.ler('solo', null); if (d) iniciarSolo(d); };
@@ -278,9 +280,9 @@ function verCarta(n) {
 }
 
 const RODA = `<div class="roda">${['agua', 'fogo', 'ar', 'terra'].map(e => `<div class="e-${e}" style="background:var(--el);color:#fff">${ic(e)}${ELEMENTOS[e].nome}<br>vence ${ELEMENTOS[ELEMENTOS[e].vence].nome}</div>`).join('')}</div>`;
-const REGRAS_CURTAS = `<ol><li>Cada jogador recebe 30 cartas e só vê a primeira da própria pilha.</li><li>Quem está na vez escolhe uma força para desafiar o outro.</li><li>O maior valor vence. Em Maldição, o menor vence.</li><li>O vencedor leva as duas cartas para o fim da pilha e escolhe a próxima força.</li><li>No empate, as cartas ficam no monte e a vez não muda. O próximo vencedor leva tudo.</li></ol>${RODA}<p>O elemento que vence ganha 10 pontos de vantagem.</p><p>Ofiúco vence todas as cartas, menos os 12 signos.</p>`;
+const REGRAS_CURTAS = `<ol><li>Cada jogador recebe 30 cartas e só vê a primeira da própria pilha.</li><li>Quem está na vez escolhe uma força para desafiar o outro.</li><li>O maior valor vence. Em Maldição, o menor vence.</li><li>O vencedor pega a carta do rival e escolhe a próxima força.</li><li>A aposta sobe: depois de ${PASSO.completa} rodadas o vencedor pega 2 cartas do rival, depois de ${PASSO.completa * 2} pega 3 e depois de ${PASSO.completa * 3} pega 4. Na partida rápida, isso acontece depois de ${PASSO.rapida}, ${PASSO.rapida * 2} e ${PASSO.rapida * 3} rodadas.</li><li>No empate, as cartas apostadas pelos dois vão para o monte e a vez não muda. O próximo vencedor leva tudo.</li></ol>${RODA}<p>O elemento que vence ganha 10 pontos de vantagem.</p><p>Ofiúco vence todas as cartas, menos os 12 signos.</p>`;
 $('#textoRegras').innerHTML = `<h3>Como se joga</h3>${REGRAS_CURTAS.replace('<div class="roda">', '<h3>Elementos</h3><div class="roda">').replace('<p>Ofiúco', '<h3>A carta Super Trunfo</h3><p>Ofiúco')}
-<h3>Como se vence</h3><p>Na partida até a última carta, ganha quem ficar com as 60. Na partida rápida, ganha quem tiver mais cartas depois de 10 minutos.</p>
+<h3>Como se vence</h3><p>Ganha quem deixar o rival sem cartas. Quem tiver menos cartas do que a aposta perde todas de uma vez se perder a rodada.</p>
 <h3>Os tipos de carta</h3><ul><li><b>Signos:</b> equilibrados, quase sem Maldição, e os únicos que derrubam Ofiúco.</li><li><b>Lendas:</b> heróis e feras dos mitos de cada signo, com uma força muito alta.</li><li><b>Demônios:</b> fortes em quase tudo, mas fracos em Maldição.</li></ul>
 <h3>Jogando online</h3><p>Se alguém passar de 50 segundos sem escolher, o jogo escolhe uma força por ele. Se a conexão cair, abra o jogo e toque em Voltar para a sala.</p>
 <h3>Créditos</h3><p>Figuras das cartas compostas com ícones de <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (Lorc, Delapouite e outros autores), licença CC BY 3.0, modificados.</p>`;

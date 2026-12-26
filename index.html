@@ -48,8 +48,8 @@
     </div>
     <h3>Duração</h3>
     <div class="opcoes" id="opModo">
-      <button data-v="rapida"><b>Rápida</b><span>10 minutos. Vence quem tiver mais cartas.</span></button>
-      <button data-v="completa"><b>Até a última carta</b><span>Vence quem ficar com as 60. Pode passar de 20 minutos.</span></button>
+      <button data-v="completa"><b>Normal</b><span>O vencedor pega mais cartas a cada 20 rodadas: 1, 2, 3 e depois 4.</span></button>
+      <button data-v="rapida"><b>Rápida</b><span>A aposta sobe a cada 10 rodadas.</span></button>
     </div>
     <button class="bt principal" id="btComecar">Embaralhar e começar</button>
     <p class="nota" id="placarSolo"></p>
@@ -63,8 +63,8 @@
     <div class="bloco">
       <h3>Criar uma sala</h3>
       <div class="opcoes linha" id="opModoOn">
-        <button data-v="rapida"><b>Rápida</b><span>10 minutos</span></button>
-        <button data-v="completa"><b>Até a última carta</b><span>Sem tempo</span></button>
+        <button data-v="completa"><b>Normal</b><span>Aposta sobe a cada 20 rodadas</span></button>
+        <button data-v="rapida"><b>Rápida</b><span>Aposta sobe a cada 10 rodadas</span></button>
       </div>
       <button class="bt principal" id="btCriar">Criar sala</button>
     </div>
@@ -123,13 +123,14 @@
   <header class="rival">
     <button class="volta" id="btMenuJogo" aria-label="Menu da partida">≡</button>
     <div class="quem"><b id="nomeRival"></b><span id="estadoRival"></span></div>
-    <div id="relogio" class="relogio" hidden></div>
+    <div id="valendo" class="valendo"></div>
     <div class="conta" id="contaRival"><i class="verso"></i><b></b></div>
   </header>
   <div class="barra" aria-hidden="true"><i id="barraMinha"></i></div>
   <div class="mesa" id="mesa">
     <div id="minhaCarta"></div>
     <div id="duelo" hidden></div>
+    <div id="aumento" class="aumento" role="status" hidden></div>
     <div id="balaoRival" class="balao rival" hidden></div>
     <div id="balaoEu" class="balao eu" hidden></div>
   </div>

@@ -6,7 +6,7 @@ Jogo de cartas para celular no estilo Super Trunfo: 12 signos, 24 lendas, 23 dem
 - Cada jogador recebe 30 cartas; quem vence a rodada escolhe a próxima força
 - Maior valor vence; em Maldição, o menor vence
 - Elementos dão 10 pontos de vantagem: água > fogo > ar > terra > água
-- Modos: até a última carta ou rápida (10 minutos)
+- Aposta crescente: o vencedor pega 1 carta do rival; depois de 20, 40 e 60 rodadas pega 2, 3 e 4 (na partida rápida, depois de 10, 20 e 30)
 - Bot em três níveis e partida online por código de sala
 - Ranking geral (5 pontos por vitória online; 1, 2 ou 3 contra o bot), 13 conquistas e reações rápidas no online
 
@@ -25,7 +25,7 @@ Ao trocar uma ilustração mantendo o mesmo nome de arquivo, aumente `ec-imagens
 
 ## Online
 
-As salas ficam na tabela `ec_rooms` do Supabase e o ranking na `ec_ranking`. O app não lê as tabelas: só chama as funções `ec_criar`, `ec_entrar`, `ec_estado`, `ec_jogar`, `ec_revanche`, `ec_sair`, `ec_reagir`, `ec_bot` e `ec_ranking_top`. Para montar o banco do zero, aplique `001_salas.sql`, `cartas.sql` e `002_ranking_reacoes.sql`, nessa ordem. As pilhas ficam no servidor e cada jogador recebe apenas a própria carta do topo, então ninguém consegue ver a carta do outro antes da hora.
+As salas ficam na tabela `ec_rooms` do Supabase e o ranking na `ec_ranking`. O app não lê as tabelas: só chama as funções `ec_criar`, `ec_entrar`, `ec_estado`, `ec_jogar`, `ec_revanche`, `ec_sair`, `ec_reagir`, `ec_bot` e `ec_ranking_top`. Para montar o banco do zero, aplique `001_salas.sql`, `cartas.sql`, `002_ranking_reacoes.sql` e `003_aposta_crescente.sql`, nessa ordem. As pilhas ficam no servidor e cada jogador recebe apenas a própria carta do topo, então ninguém consegue ver a carta do outro antes da hora.
 
 No ranking, a vitória online é registrada pelo servidor. O resultado contra o bot é enviado pelo aparelho (até 80 por dia), então vale como placar entre amigos, não como competição à prova de trapaça.
 
