@@ -90,6 +90,22 @@ h1{font-size:clamp(64px,21vw,104px);color:var(--ouro);text-shadow:0 4px 0 var(--
 .carta.mini{aspect-ratio:3/4}.carta.mini h4{font-size:12cqw}.carta.mini h4 small,.carta.mini .lore,.carta.mini .atr{display:none}.carta.mini .selo{padding:2cqw;}.carta.mini .selo span{display:none}.carta.mini .selo .ic{font-size:8cqw}
 .leque .carta{box-shadow:0 6px 18px rgba(4,8,30,.6)}
 
+/* baralho Harry Potter: a figura aparece inteira, sem cortes */
+.e-grif{--el:#a52a22;--el2:#5c1512;--luz:#ffb98a}.e-sons{--el:#1f7048;--el2:#0d3a26;--luz:#8fe0b4}.e-lufa{--el:#a87408;--el2:#5a3d02;--luz:#ffd968}.e-corv{--el:#2b56a5;--el2:#142b58;--luz:#a8c6ff}.e-semcasa{--el:#75624a;--el2:#3b3023;--luz:#e2cda9}
+.carta.b-hp{aspect-ratio:100/166;--pp:#f7ecd0;--tt:#1d2b27}.carta.b-hp.t-trunfo{--pp:#12241f;--tt:#f3ecd2}
+.b-hp .in{box-shadow:inset 0 0 0 1.5cqw #1f4a42,inset 0 0 0 2.1cqw var(--ouro);padding:3.6cqw}
+.b-hp .arte{flex:none;width:100%;aspect-ratio:792/560}.b-hp .arte img{object-position:50% 50%}
+.b-hp h4{font-size:8.6cqw}.b-hp header{padding-bottom:1.6cqw}
+.b-hp .lore{flex:1;text-wrap:balance;font-size:4.3cqw;line-height:1.15;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 1cqw}
+.b-hp .selo{font-size:4.2cqw}
+.carta.b-hp.mini{aspect-ratio:100/92}.carta.b-hp.mini h4{font-size:10cqw}.carta.b-hp.mini header{flex:1;padding:0 1.5cqw 1.5cqw}
+.hp .verso{background-image:url(../img/verso-hp.webp)}
+#jogo.hp #minhaCarta{width:min(92cqw,calc(98cqh/1.66),430px)}
+.grade.hp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+
+/* escolha de baralho */
+.abas{display:flex;gap:4px;padding:10px 14px 0;flex:none}.abas button{flex:1;min-height:46px;border-radius:10px;background:var(--fundo);font-weight:800;font-size:17px}.abas .on{background:var(--papel);color:var(--tinta);box-shadow:inset 0 0 0 3px var(--ouro)}
+
 /* álbum */
 .filtros{display:flex;gap:8px;padding:12px 14px;overflow-x:auto;scrollbar-width:none;flex:none}
 .filtros button{flex:none;min-height:44px;padding:6px 15px;border-radius:22px;background:var(--fundo);font-weight:800}

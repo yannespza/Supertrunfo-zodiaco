@@ -1,5 +1,7 @@
 // Regras do Eclipse. Usado no modo solo, na simulação e nos testes; o servidor repete as mesmas regras em SQL.
-import { CARTAS, ATRIBUTOS, ELEMENTOS, BONUS } from './cards.js';
+import { CARTAS, ATRIBUTOS, BARALHOS, ELEMENTOS, BONUS } from './cards.js';
+
+const derruba = c => c.tipo === 'signo' || c.tipo === 'algoz'; // quem vence a carta Super Trunfo
 
 // compara a carta x com a carta y no atributo k. vencedor: 0 = x, 1 = y, -1 = empate
 export function comparar(x, y, k) {
@@ -8,8 +10,8 @@ export function comparar(x, y, k) {
   const by = ELEMENTOS[b.elemento].vence === a.elemento ? BONUS : 0;
   const vx = a.v[k] + (menor ? -bx : bx), vy = b.v[k] + (menor ? -by : by);
   let vencedor, trunfo = null;
-  if (a.tipo === 'trunfo') { vencedor = b.tipo === 'signo' ? 1 : 0; trunfo = vencedor === 0 ? 'vence' : 'cai'; }
-  else if (b.tipo === 'trunfo') { vencedor = a.tipo === 'signo' ? 0 : 1; trunfo = vencedor === 1 ? 'vence' : 'cai'; }
+  if (a.tipo === 'trunfo') { vencedor = derruba(b) ? 1 : 0; trunfo = vencedor === 0 ? 'vence' : 'cai'; }
+  else if (b.tipo === 'trunfo') { vencedor = derruba(a) ? 0 : 1; trunfo = vencedor === 1 ? 'vence' : 'cai'; }
   else if (vx === vy) vencedor = -1;
   else vencedor = (menor ? vx < vy : vx > vy) ? 0 : 1;
   return { vencedor, vx, vy, bx, by, trunfo };
@@ -25,9 +27,9 @@ export function embaralhar(a, rnd = Math.random) {
 export const PASSO = { completa: 20, rapida: 10 };
 export const aposta = (rodada, modo) => Math.min(4, 1 + Math.floor((rodada - 1) / (PASSO[modo] || 20)));
 
-export function novaPartida(modo = 'completa', rnd = Math.random) {
-  const m = embaralhar(CARTAS.map(c => c.n), rnd);
-  return { modo, pilhas: [m.slice(0, 30), m.slice(30)], monte: [], vez: rnd() < 0.5 ? 0 : 1, rodada: 1, fim: null, ultima: null };
+export function novaPartida(modo = 'completa', baralho = 'zodiaco', rnd = Math.random) {
+  const m = embaralhar(BARALHOS[baralho].cartas, rnd);
+  return { modo, baralho, pilhas: [m.slice(0, 30), m.slice(30)], monte: [], vez: rnd() < 0.5 ? 0 : 1, rodada: 1, fim: null, ultima: null };
 }
 
 // quem está na vez desafia no atributo k; altera S e devolve o resumo da rodada
@@ -60,7 +62,7 @@ export function chances(x, rivais) {
 
 // o bot só usa o que um jogador saberia: a própria carta e o baralho em geral
 export function escolhaBot(x, nivel = 'medio', rnd = Math.random) {
-  const c = chances(x, CARTAS.map(q => q.n).filter(n => n !== x));
+  const c = chances(x, BARALHOS[CARTAS[x].baralho].cartas.filter(n => n !== x));
   const ordem = c.map((p, k) => [p, k]).sort((a, b) => b[0] - a[0]).map(e => e[1]);
   if (nivel === 'dificil') return ordem[0];
   if (nivel === 'medio') return rnd() < 0.72 ? ordem[0] : ordem[1];

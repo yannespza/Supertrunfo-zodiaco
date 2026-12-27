@@ -1,11 +1,12 @@
-import { CARTAS, ATRIBUTOS } from '../js/cards.js';
+import { CARTAS as TODAS, BARALHOS } from '../js/cards.js';
 import { novaPartida, jogar, escolhaBot, chances } from '../js/engine.js';
+const bar = process.argv[4] || 'zodiaco', ATRIBUTOS = BARALHOS[bar].atributos, CARTAS = TODAS.filter(c => c.baralho === bar);
 const ids = new Set(CARTAS.map(c => c.id)); console.log('cartas', CARTAS.length, 'ids', ids.size);
 const t = {}; CARTAS.forEach(c => { t[c.tipo + '/' + c.elemento] = (t[c.tipo + '/' + c.elemento] || 0) + 1; }); console.log(t);
 const N = +process.argv[2] || 2000, modo = process.argv[3] || 'completa'; console.log('modo', modo);
 for (const [a, b] of [['dificil', 'dificil'], ['medio', 'medio'], ['dificil', 'facil'], ['dificil','medio']]) {
   const L = []; let w = 0, emp = 0, tot = 0, longa = 0;
-  for (let i = 0; i < N; i++) { const S = novaPartida(modo); let n = 0;
+  for (let i = 0; i < N; i++) { const S = novaPartida(modo, bar); let n = 0;
     while (!S.fim && n < 5000) { const q = S.vez; const r = jogar(S, escolhaBot(S.pilhas[q][0], q ? b : a)); if (r.vencedor < 0) emp++; tot++; n++; }
     if (!S.fim) longa++; L.push(n); if (S.fim?.vencedor === 0) w++; }
   L.sort((x, y) => x - y);

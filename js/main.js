@@ -1,4 +1,4 @@
-import { CARTAS, ATRIBUTOS, ELEMENTOS, TIPOS, BONUS } from './cards.js';
+import { CARTAS, BARALHOS, ELEMENTOS, BONUS } from './cards.js';
 import { novaPartida, jogar, escolhaBot, aposta, PASSO } from './engine.js';
 import { ic } from './icons.js';
 import { som, vibrar, acordar, mudar, pref } from './sound.js';
@@ -16,16 +16,17 @@ const NIVEL = { facil: 'Aprendiz', medio: 'Astrólogo', dificil: 'Oráculo' };
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
 // ---------- cartas ----------
-const cod = {}; { const c = {}; CARTAS.forEach(q => { c[q.tipo] = (c[q.tipo] || 0) + 1; cod[q.n] = q.tipo === 'trunfo' ? '★' : q.tipo[0].toUpperCase() + c[q.tipo]; }); }
+const cod = {}; { const c = {}; CARTAS.forEach(q => { if (q.baralho === 'hp') { cod[q.n] = ELEMENTOS[q.elemento].nome; return; } c[q.tipo] = (c[q.tipo] || 0) + 1; cod[q.n] = q.tipo === 'trunfo' ? '★' : q.tipo[0].toUpperCase() + c[q.tipo]; }); }
+const atrs = n => BARALHOS[CARTAS[n].baralho].atributos;
 function carta(n, { mini = false, vez = false, marca = -1 } = {}) {
   const c = CARTAS[n], el = ELEMENTOS[c.elemento];
-  const linhas = mini ? '' : `<div class="lore">${c.lore}</div><div class="atr">${ATRIBUTOS.map((a, k) => {
+  const linhas = mini ? '' : `<div class="lore">${c.lore}</div><div class="atr">${atrs(n).map((a, k) => {
     const t = vez ? 'button' : 'div';
     return `<${t} ${vez ? `data-k="${k}" aria-label="Desafiar em ${a.nome}, valor ${c.v[k]}"` : ''} class="${marca === k ? 'escolhido' : ''}" style="--v:${c.v[k]}">${ic(a.id)}<span>${a.nome}${a.menor ? '<small>menor vence</small>' : ''}</span><span class="val">${c.v[k]}</span></${t}>`;
   }).join('')}</div>`;
-  return `<article class="carta t-${c.tipo} e-${c.elemento} ${mini ? 'mini' : ''}"><div class="in"><header><h4>${c.nome}<small>${c.titulo}</small></h4><div class="selo" title="${el.nome}">${ic(c.elemento)}<span>${cod[n]}</span></div></header><div class="arte"><img src="img/cartas/${c.id}.webp" alt="${c.nome}" draggable="false" decoding="async"></div>${linhas}</div></article>`;
+  return `<article class="carta b-${c.baralho} t-${c.tipo} e-${c.elemento} ${mini ? 'mini' : ''}"><div class="in"><header><h4>${c.nome}<small>${c.titulo}</small></h4><div class="selo" title="${el.nome}">${ic(c.elemento)}<span>${cod[n]}</span></div></header><div class="arte"><img src="${c.img}" alt="${c.nome}" draggable="false" decoding="async"></div>${linhas}</div></article>`;
 }
-const preparar = n => n == null ? null : Object.assign(new Image(), { src: `img/cartas/${CARTAS[n].id}.webp` }).decode?.().catch(() => {});
+const preparar = n => n == null ? null : Object.assign(new Image(), { src: CARTAS[n].img }).decode?.().catch(() => {});
 
 // ---------- telas, painel e recado ----------
 let telaAtual = 'inicio';
@@ -63,7 +64,7 @@ function abrirMesa(partida) {
   P = partida; V = null; mostrada = 0; ocupada = false; espera = null; chave++; serie = 0; minimo = 60;
   $('#btReagir').hidden = partida.tipo !== 'online'; $('#balaoRival').hidden = $('#balaoEu').hidden = $('#aumento').hidden = true;
   $('#duelo').hidden = true; $('#duelo').innerHTML = ''; $('#minhaCarta').innerHTML = '';
-  ir('jogo'); telaAcesa();
+  $('#jogo').classList.remove('hp'); ir('jogo'); telaAcesa();
 }
 async function receber(v) {
   if (ocupada) { espera = v; return; }
@@ -80,7 +81,7 @@ async function receber(v) {
 }
 function contar(sel, n, antes) { const e = $(sel); e.querySelector('b').textContent = n; if (antes !== undefined && n > antes) { e.classList.remove('sobe'); void e.offsetWidth; e.classList.add('sobe'); } }
 function desenhar(v, antes) {
-  $('#nomeRival').textContent = v.rival;
+  $('#nomeRival').textContent = v.rival; $('#jogo').classList.toggle('hp', v.baralho === 'hp');
   contar('#contaRival', v.nRival, antes?.nRival); contar('#contaMinha', v.n, antes?.n);
   $('#contaRival').setAttribute('aria-label', `${v.rival}: ${v.nRival} cartas`); $('#contaMinha').setAttribute('aria-label', `Você: ${v.n} cartas`);
   $('#barraMinha').style.width = v.n / 60 * 100 + '%';
@@ -111,12 +112,12 @@ function escolher(k) {
   if (!V?.minhaVez || ocupada || V.fim) return;
   acordar(); som('desafio'); vibrar(12);
   $$('#minhaCarta [data-k]').forEach(b => { b.disabled = true; b.classList.toggle('escolhido', +b.dataset.k === k); });
-  $('#minhaCarta').className = ''; $('#aviso').textContent = `Você desafiou em ${ATRIBUTOS[k].nome}`;
+  $('#minhaCarta').className = ''; $('#aviso').textContent = `Você desafiou em ${atrs(V.carta)[k].nome}`;
   P.jogar(k);
 }
 
 async function animar(u, v) {
-  const minha = chave, d = $('#duelo'), a = ATRIBUTOS[u.k], ok = () => minha === chave;
+  const minha = chave, d = $('#duelo'), bar = BARALHOS[CARTAS[u.minha].baralho], a = bar.atributos[u.k], ok = () => minha === chave;
   let pular = null; const pausa = ms => new Promise(r => { pular = r; setTimeout(r, ms); });
   await Promise.race([Promise.all([preparar(u.minha), preparar(u.dela)]), dorme(700)]); if (!ok()) return;
   const quem = u.euDesafiei ? 'Você desafiou em' : `${esc(v.rival)} ${u.auto ? 'demorou. O jogo escolheu' : 'desafiou em'}`;
@@ -140,7 +141,7 @@ async function animar(u, v) {
   const res = d.querySelector('.res'), g = u.res;
   if (g > 0) { $('#ladoEu').classList.add('ganhou'); $('#ladoRival').classList.add('perdeu'); }
   if (g < 0) { $('#ladoRival').classList.add('ganhou'); $('#ladoEu').classList.add('perdeu'); }
-  const por = u.trunfo === 'vence' ? 'Ofiúco vence qualquer força.' : u.trunfo === 'cai' ? 'Os signos derrubam Ofiúco.' : '';
+  const por = u.trunfo === 'vence' ? bar.trunfoVence : u.trunfo === 'cai' ? bar.trunfoCai : '';
   const levou = plural(u.ganho, 'carta', 'cartas');
   res.innerHTML = g > 0 ? `<b>Você venceu</b>${por} Você pegou ${levou}.` : g < 0 ? `<b>${esc(v.rival)} venceu</b>${por} Pegou ${levou}${u.monteAntes ? '' : ' de você'}.` : `<b>Empate</b>O monte tem ${plural(u.monteDepois ?? u.monteAntes + 2, 'carta', 'cartas')}. O próximo vencedor leva tudo.`;
   if (u.trunfo) som('trunfo'); som(g > 0 ? 'ganha' : g < 0 ? 'perde' : 'empata'); vibrar(g > 0 ? [20, 40, 40] : 25);
@@ -170,20 +171,20 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && te
 $('#btMenuJogo').onclick = () => {
   const p = painel(`<h2>Partida</h2>${ajustes()}<button class="bt" id="mRegras">Ver regras</button><button class="bt" id="mSair">${P?.tipo === 'online' ? 'Desistir e sair' : 'Guardar e sair'}</button><button class="bt principal" data-fecha>Voltar ao jogo</button>`);
   ligarAjustes(p);
-  p.querySelector('#mRegras').onclick = () => { painel(`<h2>Regras</h2>${REGRAS_CURTAS}<button class="bt principal" data-fecha>Voltar ao jogo</button>`); };
+  p.querySelector('#mRegras').onclick = () => { painel(`<h2>Regras</h2>${regrasCurtas(V?.baralho || 'zodiaco')}<button class="bt principal" data-fecha>Voltar ao jogo</button>`); };
   p.querySelector('#mSair').onclick = () => { fechar(); if (P?.tipo === 'online') { const q = P; suspender(); q.sair(); } paraInicio(); };
 };
 
 // ---------- contra o bot ----------
 function iniciarSolo(dado) {
-  const modo = guarda.ler('modo', 'completa'), D = dado || { S: novaPartida(modo), nivel: guarda.ler('nivel', 'medio'), modo };
-  D.S.modo ||= D.modo; // partidas guardadas antes da aposta crescente
+  const modo = guarda.ler('modo', 'completa'), D = dado || { S: novaPartida(modo, guarda.ler('baralho', 'zodiaco')), nivel: guarda.ler('nivel', 'medio'), modo };
+  D.S.modo ||= D.modo; D.S.baralho ||= 'zodiaco'; // partidas guardadas antes da aposta crescente
   let tBot = null, vivo = true;
   const salvar = () => { if (vivo && !D.S.fim) guarda.por('solo', D); };
   const ver = () => {
     const S = D.S, u = S.ultima;
     return { eu: 'Você', rival: NIVEL[D.nivel], n: S.pilhas[0].length, nRival: S.pilhas[1].length, carta: S.pilhas[0][0], monte: S.monte.length, minhaVez: S.vez === 0, rodada: S.rodada,
-      ultima: u && normal(u, 0), fim: S.fim && { res: S.fim.vencedor === -1 ? 0 : S.fim.vencedor === 0 ? 1 : -1, motivo: S.fim.motivo }, vitorias: [0, 0], revanche: [false, false], modo: D.modo };
+      ultima: u && normal(u, 0), fim: S.fim && { res: S.fim.vencedor === -1 ? 0 : S.fim.vencedor === 0 ? 1 : -1, motivo: S.fim.motivo }, vitorias: [0, 0], revanche: [false, false], modo: D.modo, baralho: D.S.baralho };
   };
   const rodar = k => { jogar(D.S, k); salvar(); receber(ver()); };
   const parar = () => { vivo = false; clearTimeout(tBot); };
@@ -191,7 +192,7 @@ function iniciarSolo(dado) {
     tipo: 'solo', nivel: D.nivel, jogar: rodar,
     vezRival() { clearTimeout(tBot); tBot = setTimeout(() => { if (vivo && !D.S.fim && D.S.vez === 1) rodar(escolhaBot(D.S.pilhas[1][0], D.nivel)); }, 600 + Math.random() * 500 + ($('#aumento').hidden ? 0 : 1500)); },
     terminou(r) { guarda.tirar('solo'); const p = guarda.ler('placar', {}); const q = p[D.nivel] ||= [0, 0]; if (r > 0) q[0]++; if (r < 0) q[1]++; guarda.por('placar', p); if (r !== 0) filaBot(D.nivel, r > 0); },
-    novamente() { parar(); fechar(); iniciarSolo({ S: novaPartida(D.modo), nivel: D.nivel, modo: D.modo }); },
+    novamente() { parar(); fechar(); iniciarSolo({ S: novaPartida(D.modo, D.S.baralho), nivel: D.nivel, modo: D.modo }); },
     pausar() { salvar(); parar(); }, sair: parar,
   });
   salvar(); receber(ver());
@@ -231,9 +232,9 @@ async function pedirSala(bt, fn, corpo) {
   const nome = $('#onNome').value.trim(); if (!nome) { recado(ERROS.nome); $('#onNome').focus(); return; }
   guarda.por('nome', nome); bt.disabled = true; document.activeElement?.blur();
   try { const r = await chamar(fn, { ...corpo, p_nome: nome, p_jogador: jogador() }); if (r.erro) recado(ERROS[r.erro] || 'Não deu certo. Tente de novo.'); else entrarNaSala({ code: r.visao.code, token: r.token }); }
-  catch (e) { recado(e.message === 'inativo' ? 'O modo online ainda não foi ativado no servidor.' : 'Sem conexão com o servidor. Confira a internet.', 4000); } finally { bt.disabled = false; }
+  catch (e) { recado(e.message === 'inativo' ? (corpo.p_baralho ? 'O baralho Harry Potter ainda não foi ativado no online.' : 'O modo online ainda não foi ativado no servidor.') : 'Sem conexão com o servidor. Confira a internet.', 4000); } finally { bt.disabled = false; }
 }
-$('#btCriar').onclick = e => pedirSala(e.currentTarget, 'ec_criar', { p_modo: guarda.ler('modoOn', 'completa') });
+$('#btCriar').onclick = e => pedirSala(e.currentTarget, 'ec_criar', { p_modo: guarda.ler('modoOn', 'completa'), ...(guarda.ler('baralhoOn', 'zodiaco') === 'hp' ? { p_baralho: 'hp' } : {}) });
 $('#btEntrar').onclick = e => { const c = $('#onCodigo').value.trim().toUpperCase(); if (c.length !== 5) { recado('O código tem 5 letras ou números.'); return; } pedirSala(e.currentTarget, 'ec_entrar', { p_code: c }); };
 $('#onCodigo').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); };
 $('#onCodigo').onkeydown = e => { if (e.key === 'Enter') $('#btEntrar').click(); };
@@ -255,7 +256,7 @@ function opcoes(sel, chaveG, padrao) {
   const marca = v => $$(`${sel} button`).forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); });
   $$(`${sel} button`).forEach(b => { b.onclick = () => { guarda.por(chaveG, b.dataset.v); marca(b.dataset.v); }; }); marca(guarda.ler(chaveG, padrao));
 }
-opcoes('#opNivel', 'nivel', 'medio'); opcoes('#opModo', 'modo', 'completa'); opcoes('#opModoOn', 'modoOn', 'completa');
+opcoes('#opBaralho', 'baralho', 'zodiaco'); opcoes('#opBaralhoOn', 'baralhoOn', 'zodiaco'); opcoes('#opNivel', 'nivel', 'medio'); opcoes('#opModo', 'modo', 'completa'); opcoes('#opModoOn', 'modoOn', 'completa');
 $('#btSolo').onclick = () => { const p = guarda.ler('placar', {}); $('#placarSolo').textContent = Object.entries(p).map(([n, q]) => `${NIVEL[n]}: ${plural(q[0], 'vitória', 'vitórias')} e ${plural(q[1], 'derrota', 'derrotas')}`).join('. '); ir('solo'); };
 $('#btComecar').onclick = () => iniciarSolo();
 $('#btContinuar').onclick = () => { const d = guarda.ler('solo', null); if (d) iniciarSolo(d); };
@@ -263,30 +264,45 @@ $('#btVoltarSala').onclick = () => { const s = sessao.ler(); if (s) entrarNaSala
 $('#btOnline').onclick = () => { $('#onNome').value = guarda.ler('nome', ''); ir('online'); };
 $$('[data-ir]').forEach(b => { b.onclick = paraInicio; });
 
-const FIL = [['todas', 'Todas'], ['signo', 'Signos'], ['lenda', 'Lendas'], ['demonio', 'Demônios'], ['agua', 'Água'], ['fogo', 'Fogo'], ['ar', 'Ar'], ['terra', 'Terra']];
-$('#filtros').innerHTML = FIL.map(f => `<button data-f="${f[0]}">${f[1]}</button>`).join('');
-let lista = [];
+let lista = [], album = 'zodiaco';
+const abas = (sel, atual, aoTrocar) => { $(sel).innerHTML = Object.entries(BARALHOS).map(([id, b]) => `<button data-b="${id}" class="${id === atual ? 'on' : ''}" aria-pressed="${id === atual}">${b.nome}</button>`).join(''); $(sel).onclick = e => { const b = e.target.closest('button'); if (b) aoTrocar(b.dataset.b); }; };
+function abrirAlbum(b) {
+  album = b; abas('#abasCartas', b, abrirAlbum); $('#grade').classList.toggle('hp', b === 'hp');
+  $('#filtros').innerHTML = BARALHOS[b].filtros.map(f => `<button data-f="${f[0]}">${f[1]}</button>`).join(''); $('#filtros').scrollLeft = 0; filtrar('todas');
+}
 function filtrar(f) {
   $$('#filtros button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
-  lista = CARTAS.filter(c => f === 'todas' || c.tipo === f || c.elemento === f).sort((a, b) => (b.tipo === 'trunfo') - (a.tipo === 'trunfo')).map(c => c.n);
+  lista = BARALHOS[album].cartas.map(n => CARTAS[n]).filter(c => f === 'todas' || c.tipo === f || c.elemento === f).sort((a, b) => album === 'hp' ? 0 : (b.tipo === 'trunfo') - (a.tipo === 'trunfo')).map(c => c.n);
   $('#grade').innerHTML = lista.map(n => `<button data-n="${n}" aria-label="${CARTAS[n].nome}">${carta(n, { mini: true })}</button>`).join('').replaceAll('<img ', '<img loading="lazy" '); $('#grade').scrollTop = 0;
   $$('#grade button').forEach(b => { b.onclick = () => verCarta(+b.dataset.n); });
 }
 $('#filtros').onclick = e => { const b = e.target.closest('button'); if (b) filtrar(b.dataset.f); };
-$('#btCartas').onclick = () => { filtrar('todas'); ir('cartas'); };
+$('#btCartas').onclick = () => { abrirAlbum(guarda.ler('baralho', 'zodiaco')); ir('cartas'); };
 function verCarta(n) {
   som('carta'); const i = lista.indexOf(n), p = painel(`${carta(n)}<div class="par" style="width:min(86vw,400px)"><button class="bt" id="ant">Anterior</button><button class="bt" id="pro">Próxima</button></div><button class="lk" data-fecha>Fechar</button>`, { nua: true });
   p.querySelector('#ant').onclick = () => verCarta(lista[(i - 1 + lista.length) % lista.length]); p.querySelector('#pro').onclick = () => verCarta(lista[(i + 1) % lista.length]);
 }
 
-const RODA = `<div class="roda">${['agua', 'fogo', 'ar', 'terra'].map(e => `<div class="e-${e}" style="background:var(--el);color:#fff">${ic(e)}${ELEMENTOS[e].nome}<br>vence ${ELEMENTOS[ELEMENTOS[e].vence].nome}</div>`).join('')}</div>`;
-const REGRAS_CURTAS = `<ol><li>Cada jogador recebe 30 cartas e só vê a primeira da própria pilha.</li><li>Quem está na vez escolhe uma força para desafiar o outro.</li><li>O maior valor vence. Em Maldição, o menor vence.</li><li>O vencedor pega a carta do rival e escolhe a próxima força.</li><li>A aposta sobe: depois de ${PASSO.completa} rodadas o vencedor pega 2 cartas do rival, depois de ${PASSO.completa * 2} pega 3 e depois de ${PASSO.completa * 3} pega 4. Na partida rápida, isso acontece depois de ${PASSO.rapida}, ${PASSO.rapida * 2} e ${PASSO.rapida * 3} rodadas.</li><li>No empate, as cartas apostadas pelos dois vão para o monte e a vez não muda. O próximo vencedor leva tudo.</li></ol>${RODA}<p>O elemento que vence ganha 10 pontos de vantagem.</p><p>Ofiúco vence todas as cartas, menos os 12 signos.</p>`;
-$('#textoRegras').innerHTML = `<h3>Como se joga</h3>${REGRAS_CURTAS.replace('<div class="roda">', '<h3>Elementos</h3><div class="roda">').replace('<p>Ofiúco', '<h3>A carta Super Trunfo</h3><p>Ofiúco')}
-<h3>Como se vence</h3><p>Ganha quem deixar o rival sem cartas. Quem tiver menos cartas do que a aposta perde todas de uma vez se perder a rodada.</p>
-<h3>Os tipos de carta</h3><ul><li><b>Signos:</b> equilibrados, quase sem Maldição, e os únicos que derrubam Ofiúco.</li><li><b>Lendas:</b> heróis e feras dos mitos de cada signo, com uma força muito alta.</li><li><b>Demônios:</b> fortes em quase tudo, mas fracos em Maldição.</li></ul>
+const roda = b => `<div class="roda">${BARALHOS[b].elementos.map(e => `<div class="e-${e}" style="background:var(--el);color:#fff">${ic(e)}${ELEMENTOS[e].nome}<br>vence ${ELEMENTOS[ELEMENTOS[e].vence].nome}</div>`).join('')}</div>`;
+const TRUNFO = {
+  zodiaco: '<p>Ofiúco vence todas as cartas, menos os 12 signos.</p>',
+  hp: '<p>Voldemort vence todas as cartas, menos seis: Harry, Rony, Hermione, Dumbledore e Neville, que destruíram Horcruxes, e Lílian, cuja proteção o derrubou primeiro.</p>',
+};
+const PASSOS = b => `<ol><li>Cada jogador recebe 30 cartas e só vê a primeira da própria pilha.</li><li>Quem está na vez escolhe uma força para desafiar o outro.</li><li>O maior valor vence. Em ${BARALHOS[b].atributos[4].nome}, o menor vence.</li><li>O vencedor pega a carta do rival e escolhe a próxima força.</li><li>A aposta sobe: depois de ${PASSO.completa} rodadas o vencedor pega 2 cartas do rival, depois de ${PASSO.completa * 2} pega 3 e depois de ${PASSO.completa * 3} pega 4. Na partida rápida, isso acontece depois de ${PASSO.rapida}, ${PASSO.rapida * 2} e ${PASSO.rapida * 3} rodadas.</li><li>No empate, as cartas apostadas pelos dois vão para o monte e a vez não muda. O próximo vencedor leva tudo.</li></ol>`;
+const VANTAGEM = { zodiaco: '<p>O elemento que vence ganha 10 pontos de vantagem.</p>', hp: '<p>A casa que vence ganha 10 pontos de vantagem. Quem não tem casa não ganha nem perde pontos.</p>' };
+const regrasCurtas = b => PASSOS(b) + roda(b) + VANTAGEM[b] + TRUNFO[b];
+const TIPOS_TXT = {
+  zodiaco: '<h3>Os tipos de carta</h3><ul><li><b>Signos:</b> equilibrados, quase sem Maldição, e os únicos que derrubam Ofiúco.</li><li><b>Lendas:</b> heróis e feras dos mitos de cada signo, com uma força muito alta.</li><li><b>Demônios:</b> fortes em quase tudo, mas fracos em Maldição.</li></ul>',
+  hp: '<h3>As forças</h3><ul><li><b>Magia:</b> poder e domínio de feitiços. Trouxas têm só 1.</li><li><b>Coragem:</b> o quanto a carta enfrenta o perigo.</li><li><b>Inteligência:</b> estudo, astúcia e estratégia.</li><li><b>Lealdade:</b> a quem quer que seja. Belatriz é leal, só que ao lado errado.</li><li><b>Trevas:</b> ligação com as artes das trevas. Quanto menor, melhor.</li></ul>',
+};
+function verRegras(b) {
+  abas('#abasRegras', b, verRegras);
+  $('#textoRegras').innerHTML = `<h3>Como se joga</h3>${PASSOS(b)}<h3>${b === 'hp' ? 'Casas' : 'Elementos'}</h3>${roda(b)}${VANTAGEM[b]}<h3>A carta Super Trunfo</h3>${TRUNFO[b]}
+<h3>Como se vence</h3><p>Ganha quem deixar o rival sem cartas. Quem tiver menos cartas do que a aposta perde todas de uma vez se perder a rodada.</p>${TIPOS_TXT[b]}
 <h3>Jogando online</h3><p>Se alguém passar de 50 segundos sem escolher, o jogo escolhe uma força por ele. Se a conexão cair, abra o jogo e toque em Voltar para a sala.</p>
-<h3>Créditos</h3><p>Figuras das cartas compostas com ícones de <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (Lorc, Delapouite e outros autores), licença CC BY 3.0, modificados.</p>`;
-$('#btRegras').onclick = () => ir('regras');
+<h3>Créditos</h3><p>Ícones e figuras do baralho Zodíaco feitos com <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (Lorc, Delapouite e outros autores), licença CC BY 3.0, modificados.</p>`; $('#textoRegras').scrollTop = 0;
+}
+$('#btRegras').onclick = () => { verRegras(guarda.ler('baralho', 'zodiaco')); ir('regras'); };
 
 // ---------- reações do modo online ----------
 const REACOES = ['Boa jogada!', 'Que sorte!', 'Essa doeu.', 'Agora vai!', 'Tô com medo…', 'Haha!'];
@@ -304,7 +320,7 @@ $('#btReagir').onclick = () => {
 // ---------- conquistas e números do jogador ----------
 const CONQ = [
   ['primeira', 'Primeira luz', 'Vença sua primeira partida.'],
-  ['elemento', 'Maré a favor', 'Vença uma rodada graças à vantagem de elemento.'],
+  ['elemento', 'Maré a favor', 'Vença uma rodada graças à vantagem de elemento ou de casa.'],
   ['exorcista', 'Exorcista', 'Derrote um demônio em Maldição.'],
   ['monte', 'Monte gordo', 'Leve 6 cartas ou mais em uma só rodada.'],
   ['seq5', 'Céu aberto', 'Vença 5 rodadas seguidas na mesma partida.'],
@@ -316,8 +332,11 @@ const CONQ = [
   ['online', 'Duelo de amigos', 'Vença uma partida online.'],
   ['dez', 'Veterano', 'Jogue 10 partidas.'],
   ['zodiaco', 'Roda completa', 'Vença rodadas com os 12 signos.'],
+  ['lorde', 'Marca Negra', 'Vença uma rodada jogando com Voldemort.'],
+  ['horcrux', 'Caçador de Horcruxes', 'Derrube Voldemort com uma das 6 cartas que podem vencê-lo.'],
+  ['casas', 'Taça das Casas', 'Vença rodadas com cartas das quatro casas de Hogwarts.'],
 ];
-const N = { partidas: 0, vitorias: 0, derrotas: 0, rodadas: 0, monte: 0, signos: [], feitas: {}, ...guarda.ler('numeros', {}) };
+const N = { partidas: 0, vitorias: 0, derrotas: 0, rodadas: 0, monte: 0, signos: [], casas: [], feitas: {}, ...guarda.ler('numeros', {}) };
 let serie = 0, minimo = 60, novas = [];
 const conquistar = id => { if (!N.feitas[id]) { N.feitas[id] = Date.now(); novas.push(CONQ.find(c => c[0] === id)[1]); } };
 function fecharConta() {
@@ -329,11 +348,13 @@ function marcarRodada(u, v) {
   minimo = Math.min(minimo, v.n);
   if (u.res < 0) serie = 0;
   if (u.res > 0) {
-    const a = CARTAS[u.minha], b = CARTAS[u.dela], menor = !!ATRIBUTOS[u.k].menor;
+    const a = CARTAS[u.minha], b = CARTAS[u.dela], menor = !!atrs(u.minha)[u.k].menor, hp = a.baralho === 'hp';
     N.rodadas++; N.monte = Math.max(N.monte, u.ganho); serie++;
     if (a.tipo === 'signo' && !N.signos.includes(a.id)) N.signos.push(a.id);
-    if (a.tipo === 'trunfo') conquistar('trunfo');
-    if (b.tipo === 'trunfo') conquistar('serpente');
+    if (hp && BARALHOS.hp.elementos.includes(a.elemento) && !N.casas.includes(a.elemento)) N.casas.push(a.elemento);
+    if (a.tipo === 'trunfo') conquistar(hp ? 'lorde' : 'trunfo');
+    if (b.tipo === 'trunfo') conquistar(hp ? 'horcrux' : 'serpente');
+    if (N.casas.length >= 4) conquistar('casas');
     if (u.k === 4 && b.tipo === 'demonio') conquistar('exorcista');
     if (u.ganho >= 6) conquistar('monte');
     if (serie >= 5) conquistar('seq5');
@@ -355,7 +376,7 @@ $('#btConquistas').onclick = () => {
   const f = N.feitas, n = CONQ.filter(c => f[c[0]]).length;
   $('#cqNumeros').innerHTML = [[N.partidas, 'partidas'], [N.vitorias, 'vitórias'], [N.rodadas, 'rodadas vencidas'], [N.monte, 'maior monte']].map(q => `<div><b>${q[0]}</b>${q[1]}</div>`).join('');
   $('#cqTotal').textContent = `${n} de ${CONQ.length} conquistas`;
-  $('#cqLista').innerHTML = CONQ.map(c => `<li class="${f[c[0]] ? 'feita' : ''}">${ic(f[c[0]] ? 'trofeu' : 'cadeado')}<div><b>${c[1]}</b><span>${c[2]}${c[0] === 'zodiaco' && !f.zodiaco ? ` Você tem ${N.signos.length} de 12.` : ''}</span></div></li>`).join('');
+  $('#cqLista').innerHTML = CONQ.map(c => `<li class="${f[c[0]] ? 'feita' : ''}">${ic(f[c[0]] ? 'trofeu' : 'cadeado')}<div><b>${c[1]}</b><span>${c[2]}${c[0] === 'zodiaco' && !f.zodiaco ? ` Você tem ${N.signos.length} de 12.` : ''}${c[0] === 'casas' && !f.casas ? ` Você tem ${N.casas.length} de 4.` : ''}</span></div></li>`).join('');
   ir('conquistas'); $('#conquistas .corpo').scrollTop = 0;
 };
 
@@ -409,13 +430,13 @@ $('#btInstalar').onclick = async () => {
   painel(`<h2>Instalar no celular</h2>${ios ? '<ol><li>Abra este endereço no Safari.</li><li>Toque no botão Compartilhar.</li><li>Escolha “Adicionar à Tela de Início”.</li><li>Toque em Adicionar.</li></ol>' : '<ol><li>Abra este endereço no Chrome.</li><li>Toque no menu de três pontos.</li><li>Escolha “Instalar app” ou “Adicionar à tela inicial”.</li></ol>'}<button class="bt principal" data-fecha>Entendi</button>`);
 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
-  // guarda as 60 ilustrações no aparelho para jogar sem internet
+  // guarda as ilustrações dos dois baralhos no aparelho para jogar sem internet
   const c = await caches.open('ec-imagens-1'), tem = new Set((await c.keys()).map(q => q.url));
-  for (const u of ['img/verso.webp', 'fonts/titulo.woff2', 'fonts/texto-500.woff2', 'fonts/texto-800.woff2', ...CARTAS.map(q => `img/cartas/${q.id}.webp`)]) if (!tem.has(new URL(u, location.href).href)) await c.add(u).catch(() => {});
+  for (const u of ['img/verso.webp', 'img/verso-hp.webp', 'fonts/titulo.woff2', 'fonts/texto-500.woff2', 'fonts/texto-800.woff2', ...CARTAS.map(q => q.img)]) if (!tem.has(new URL(u, location.href).href)) await c.add(u).catch(() => {});
 }).catch(() => {});
 
 document.addEventListener('pointerdown', acordar);
-document.addEventListener('click', e => { if (e.target.closest('.bt,.lk,.volta,.opcoes button,.filtros button')) som('toque'); });
+document.addEventListener('click', e => { if (e.target.closest('.bt,.lk,.volta,.opcoes button,.filtros button,.abas button')) som('toque'); });
 
 $('#leque').innerHTML = ['leao-nemeia', 'umbrael', 'leao'].map(id => carta(CARTAS.find(c => c.id === id).n, { mini: true })).join('');
 atualizarInicio(); enviarFila();
