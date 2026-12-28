@@ -57,7 +57,7 @@ h1{font-size:clamp(64px,21vw,104px);color:var(--ouro);text-shadow:0 4px 0 var(--
 .texto{user-select:text;-webkit-user-select:text;background:rgba(14,23,63,.86)}
 .texto li{margin:0 0 8px 0}.texto ol,.texto ul{padding-left:22px}
 .texto a{color:var(--ouro)}
-.roda{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.roda{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;text-align:center}
 .roda div{border-radius:9px;padding:9px 2px;font-weight:800;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1.15}.roda .ic{font-size:28px}
 
 /* carta */
@@ -92,18 +92,22 @@ h1{font-size:clamp(64px,21vw,104px);color:var(--ouro);text-shadow:0 4px 0 var(--
 
 /* baralho Harry Potter: a figura aparece inteira, sem cortes */
 .e-grif{--el:#a52a22;--el2:#5c1512;--luz:#ffb98a}.e-sons{--el:#1f7048;--el2:#0d3a26;--luz:#8fe0b4}.e-lufa{--el:#a87408;--el2:#5a3d02;--luz:#ffd968}.e-corv{--el:#2b56a5;--el2:#142b58;--luz:#a8c6ff}.e-semcasa{--el:#75624a;--el2:#3b3023;--luz:#e2cda9}
-.carta.b-hp{aspect-ratio:100/166;--pp:#f7ecd0;--tt:#1d2b27}.carta.b-hp.t-trunfo{--pp:#12241f;--tt:#f3ecd2}
-.b-hp .in{box-shadow:inset 0 0 0 1.5cqw #1f4a42,inset 0 0 0 2.1cqw var(--ouro);padding:3.6cqw}
-.b-hp .arte{flex:none;width:100%;aspect-ratio:792/560}.b-hp .arte img{object-position:50% 50%}
-.b-hp h4{font-size:8.6cqw}.b-hp header{padding-bottom:1.6cqw}
-.b-hp .lore{flex:1;text-wrap:balance;font-size:4.3cqw;line-height:1.15;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 1cqw}
-.b-hp .selo{font-size:4.2cqw}
-.carta.b-hp.mini{aspect-ratio:100/92}.carta.b-hp.mini h4{font-size:10cqw}.carta.b-hp.mini header{flex:1;padding:0 1.5cqw 1.5cqw}
-.hp .verso{background-image:url(../img/verso-hp.webp)}
-#jogo.hp #minhaCarta{width:min(92cqw,calc(98cqh/1.66),430px)}
-.grade.hp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.e-carn{--el:#b03a1e;--el2:#5f1a0c;--luz:#ffb08a}.e-herb{--el:#4f7d25;--el2:#294312;--luz:#c4e58c}.e-humano{--el:#2f6690;--el2:#16344b;--luz:#a9d4f5}.e-hibr{--el:#6d3aa0;--el2:#371a55;--luz:#d8b0ff}.e-voa{--el:#2a8296;--el2:#12434e;--luz:#9fe6f2}.e-mar{--el:#1b559c;--el2:#0b2a52;--luz:#9cc8ff}
+.b-hp{--mold:#1f4a42;--fa:792/560}.b-jp{--mold:#22402b;--fa:804/540}
+.carta.foto{aspect-ratio:100/166;--pp:#f7ecd0;--tt:#1d2b27}.carta.foto.t-trunfo{--pp:#12241f;--tt:#f3ecd2}
+.foto .in{box-shadow:inset 0 0 0 1.5cqw var(--mold),inset 0 0 0 2.1cqw var(--ouro);padding:3.6cqw}
+.foto .arte{flex:none;width:100%;aspect-ratio:var(--fa)}.foto .arte img{object-position:50% 50%}.b-jp .arte{border-radius:3cqw}
+.foto h4{font-size:8.6cqw}.foto header{padding-bottom:1.6cqw}
+.foto .lore{flex:1;text-wrap:balance;font-size:4.3cqw;line-height:1.15;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 1cqw}
+.foto .selo{font-size:4.2cqw;flex:none}
+.foto.n-m h4{font-size:7.4cqw}.foto.n-g h4{font-size:6.2cqw}.foto h4 small{white-space:nowrap}
+.carta.foto.mini{aspect-ratio:100/92}.carta.foto.mini h4{font-size:10cqw}.carta.foto.mini.n-m h4{font-size:9cqw}.carta.foto.mini.n-g h4{font-size:8.4cqw}.carta.foto.mini header{flex:1;padding:0 1.5cqw 1.5cqw}
+[data-baralho=hp] .verso{background-image:url(../img/verso-hp.webp)}[data-baralho=jp] .verso{background-image:url(../img/verso-jp.webp)}
+#jogo[data-baralho=hp] #minhaCarta,#jogo[data-baralho=jp] #minhaCarta{width:min(92cqw,calc(98cqh/1.66),430px)}
+.grade.fotos{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 
 /* escolha de baralho */
+.baralhos button{min-width:0;padding:6px;text-align:center}.baralhos i{display:block;height:74px;background:center 30%/cover;border-radius:6px;margin-bottom:6px}.baralhos i.recorte{background-size:auto 128%;background-position:62% 35%}.baralhos b{font-size:15.5px;line-height:1.15}
 .abas{display:flex;gap:4px;padding:10px 14px 0;flex:none}.abas button{flex:1;min-height:46px;border-radius:10px;background:var(--fundo);font-weight:800;font-size:17px}.abas .on{background:var(--papel);color:var(--tinta);box-shadow:inset 0 0 0 3px var(--ouro)}
 
 /* álbum */

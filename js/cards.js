@@ -1,4 +1,5 @@
 import { HP } from './cards-hp.js';
+import { JP } from './cards-jp.js';
 // As 60 cartas do Eclipse. Ordem dos valores: Força, Defesa, Magia, Velocidade, Maldição (na Maldição o menor vence).
 export const ATRIBUTOS = [
   { id: 'forca', nome: 'Força' },
@@ -19,6 +20,13 @@ export const ELEMENTOS = {
   lufa: { nome: 'Lufa-Lufa', vence: 'corv' },
   corv: { nome: 'Corvinal', vence: 'grif' },
   semcasa: { nome: 'Sem casa', vence: null },
+  // grupos do baralho Jurassic
+  carn: { nome: 'Carnívoro', vence: 'herb' },
+  herb: { nome: 'Herbívoro', vence: 'humano' },
+  humano: { nome: 'Humano', vence: 'carn' },
+  hibr: { nome: 'Híbrido', vence: null },
+  voa: { nome: 'Voador', vence: null },
+  mar: { nome: 'Marinho', vence: null },
 };
 export const BONUS = 10;
 
@@ -96,21 +104,28 @@ const ZOD = B.map((c, i) => ({
   n: i, baralho: 'zodiaco', img: `img/cartas/${c[0]}.webp`, id: c[0], nome: c[1], titulo: c[2], tipo: c[3], elemento: c[4],
   v: [c[5], c[6], c[7], c[8], c[9]], lore: c[10], signo: c[11] || (c[3] === 'signo' ? c[0] : null),
 }));
-// o baralho Harry Potter ocupa os números 60 a 119
-const HPC = HP.map((c, i) => { const num = String(i + 1).padStart(2, '0'); return { n: 60 + i, baralho: 'hp', id: 'hp-' + num, num, img: `img/hp/${num}.webp`, nome: c[0], titulo: c[1], tipo: c[2], elemento: c[3], v: c.slice(4, 9), lore: c[9], signo: null }; });
-export const CARTAS = [...ZOD, ...HPC];
+// baralhos com figuras próprias: 60 cartas cada, numeradas a partir de "base"
+const comFigura = (lista, baralho, base) => lista.map((c, i) => { const num = String(i + 1).padStart(2, '0'); return { n: base + i, baralho, id: `${baralho}-${num}`, num, img: `img/${baralho}/${num}.webp`, nome: c[0], titulo: c[1], tipo: c[2], elemento: c[3], v: c.slice(4, 9), lore: c[9], signo: null }; });
+const HPC = comFigura(HP, 'hp', 60), JPC = comFigura(JP, 'jp', 120);
+export const CARTAS = [...ZOD, ...HPC, ...JPC];
 
 export const BARALHOS = {
   zodiaco: {
-    nome: 'Zodíaco', atributos: ATRIBUTOS, cartas: ZOD.map(c => c.n), elementos: ['agua', 'fogo', 'ar', 'terra'],
+    nome: 'Zodíaco', capa: 4, atributos: ATRIBUTOS, cartas: ZOD.map(c => c.n), elementos: ['agua', 'fogo', 'ar', 'terra'],
     filtros: [['todas', 'Todas'], ['signo', 'Signos'], ['lenda', 'Lendas'], ['demonio', 'Demônios'], ['agua', 'Água'], ['fogo', 'Fogo'], ['ar', 'Ar'], ['terra', 'Terra']],
     trunfoVence: 'Ofiúco vence qualquer força.', trunfoCai: 'Os signos derrubam Ofiúco.',
   },
   hp: {
-    nome: 'Harry Potter', cartas: HPC.map(c => c.n), elementos: ['grif', 'sons', 'lufa', 'corv'],
+    nome: 'Harry Potter', foto: true, capa: 60, cartas: HPC.map(c => c.n), elementos: ['grif', 'sons', 'lufa', 'corv'],
     atributos: [{ id: 'magia', nome: 'Magia' }, { id: 'coragem', nome: 'Coragem' }, { id: 'inteligencia', nome: 'Inteligência' }, { id: 'lealdade', nome: 'Lealdade' }, { id: 'maldicao', nome: 'Trevas', menor: true }],
     filtros: [['todas', 'Todas'], ['grif', 'Grifinória'], ['sons', 'Sonserina'], ['corv', 'Corvinal'], ['lufa', 'Lufa-Lufa'], ['criatura', 'Criaturas'], ['trouxa', 'Trouxas'], ['algoz', 'Vencem Voldemort']],
     trunfoVence: 'Voldemort vence qualquer força.', trunfoCai: 'Voldemort encontrou quem pode vencê-lo.',
+  },
+  jp: {
+    nome: 'Jurassic', foto: true, capa: 150, cartas: JPC.map(c => c.n), elementos: ['carn', 'herb', 'humano'],
+    atributos: [{ id: 'forca', nome: 'Força' }, { id: 'velocidade', nome: 'Velocidade' }, { id: 'inteligencia', nome: 'Inteligência' }, { id: 'sobrevivencia', nome: 'Sobrevivência' }, { id: 'caos', nome: 'Caos', menor: true }],
+    filtros: [['todas', 'Todas'], ['humano', 'Humanos'], ['carn', 'Carnívoros'], ['herb', 'Herbívoros'], ['voa', 'Voadores'], ['mar', 'Marinhos'], ['hibr', 'Híbridos'], ['algoz', 'Vencem a Indominus']],
+    trunfoVence: 'A Indominus Rex vence qualquer força.', trunfoCai: 'A Indominus Rex encontrou quem a derrotou.',
   },
 };
 export const TIPOS = { signo: 'Signo', lenda: 'Lenda', demonio: 'Demônio', trunfo: 'Super Trunfo' };
